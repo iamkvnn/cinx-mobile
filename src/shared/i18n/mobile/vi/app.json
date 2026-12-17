@@ -1,0 +1,56 @@
+{
+  "tabs": {
+    "home": "Trang chủ",
+    "learning": "Học tập",
+    "review": "Ôn tập",
+    "campus": "Campus",
+    "profile": "Hồ sơ"
+  },
+  "signIn": {
+    "tagline": "Học mỗi ngày, ôn đúng lúc, tiến bộ thật.",
+    "signIn": "Đăng nhập",
+    "google": "Tiếp tục với Google",
+    "register": "Tạo tài khoản",
+    "failed": "Chưa đăng nhập được. Thử lại nhé."
+  },
+  "error": {
+    "title": "Không tải được",
+    "body": "Kiểm tra kết nối mạng rồi thử lại.",
+    "retry": "Thử lại"
+  },
+  "opening": "Đang mở ứng dụng…",
+  "finished": {
+    "seeCertificate": "Xem chứng chỉ",
+    "reviewCta": "Viết đánh giá",
+    "keepLearning": "Học tiếp",
+    "stampLabel": "Chứng chỉ hoàn thành khoá"
+  },
+  "profile": {
+    "notSet": "Chưa chọn",
+    "add": "Thêm",
+    "done": "Xong",
+    "learning": {
+      "goal": "Mục tiêu",
+      "level": "Trình độ",
+      "minutes": "Thời gian mỗi ngày",
+      "language": "Ngôn ngữ khoá học",
+      "topicsCount": "{{count}} chủ đề",
+      "privacyFooter": "Thống kê chỉ ghi bạn dùng tính năng nào, không ghi nội dung bạn viết, và giữ 180 ngày.",
+      "goalsFooter": "cinx dùng các lựa chọn này để gợi ý khoá và nhịp học cho bạn."
+    },
+    "display": {
+      "footer": "Áp dụng cho CozX, lửa chuỗi ngày và màn mừng khi xong bài hay xong khoá, trên mọi thiết bị của bạn.",
+      "reminderGroup": "Nhắc học",
+      "reminderTime": "Giờ nhắc"
+    },
+    "security": {
+      "on": "Bật",
+      "off": "Tắt",
+      "required": "Bắt buộc",
+      "type": "Loại",
+      "lastUsed": "Dùng lần cuối",
+      "signedInAt": "Đăng nhập từ",
+      "signOutDevice": "Đăng xuất thiết bị này"
+    }
+  }
+}

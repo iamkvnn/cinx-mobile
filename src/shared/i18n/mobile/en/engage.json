@@ -1,0 +1,59 @@
+{
+  "common": {
+    "cancel": "Cancel"
+  },
+  "celebration": {
+    "lost": "Your {{n}}-day streak has ended. Finish a lesson today to light it again."
+  },
+  "push": {
+    "channel": "Cinx notifications"
+  },
+  "reminder": {
+    "title": "Time to study",
+    "body": "Open Cinx and finish a lesson to keep your streak."
+  },
+  "profile": {
+    "week": "My week",
+    "plan": "My plan",
+    "policies": "Policies",
+    "signOutConfirm": "Sign out of Cinx on this device?",
+    "passwordFailed": "Could not open the password page. Try again."
+  },
+  "copy": {
+    "done": "Copied",
+    "failed": "Could not copy",
+    "action": "Copy",
+    "share": "Share",
+    "link": "Copy link"
+  },
+  "review": {
+    "write": "Write a review",
+    "edit": "Edit review",
+    "sheetNew": "Write a review",
+    "sheetEdit": "Edit review",
+    "exists": "You already reviewed this course. Reopen the page to edit it.",
+    "tapStars": "Tap a star to rate"
+  },
+  "avatar": {
+    "change": "Change photo",
+    "uploading": "Uploading photo… {{pct}}%",
+    "denied": "Cinx cannot read your photos. Allow access in Settings, then try again.",
+    "openSettings": "Open Settings",
+    "failed": "Could not upload the photo, try again",
+    "tooBig": "The photo is still over 1 MB. Pick another one or crop it smaller.",
+    "saved": "Profile photo updated",
+    "label": "Profile photo"
+  },
+  "plans": {
+    "upgradeTo": "Upgrade to {{name}}",
+    "credits": "{{n}} CozX credits per month",
+    "creditsUnlimited": "Unlimited CozX credits",
+    "compare": "Compare in detail",
+    "change": "Change plan",
+    "limits": "Limits",
+    "left": "{{left}} / {{total}} CozX credits left",
+    "leftUnlimited": "Unlimited CozX credits",
+    "yearTab": "Yearly · {{pct}}",
+    "pages": "Plan {{n}} of {{total}}"
+  }
+}

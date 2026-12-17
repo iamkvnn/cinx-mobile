@@ -1,0 +1,25 @@
+{
+  "intro": {
+    "title": "Campus Cinx",
+    "body": "Một khuôn viên 3D để đi dạo, gặp bạn học và học cùng nhau.",
+    "points": {
+      "explore": {
+        "title": "Khám phá",
+        "body": "Chạm để di chuyển, chụm hai ngón để thu phóng."
+      },
+      "friends": {
+        "title": "Gặp bạn học",
+        "body": "Thấy bạn bè đang trực tuyến và tham gia cùng họ."
+      },
+      "voice": {
+        "title": "Trò chuyện bằng giọng nói",
+        "body": "Nói chuyện trực tiếp với người ở gần bạn."
+      }
+    },
+    "data": "Campus dùng dữ liệu mạng nhiều hơn các màn khác."
+  },
+  "loading": "Đang vào Campus…",
+  "error": {
+    "body": "Không mở được Campus. Kiểm tra kết nối mạng rồi thử lại."
+  }
+}

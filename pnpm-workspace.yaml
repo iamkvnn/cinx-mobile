@@ -1,0 +1,6 @@
+# @tailwindcss/oxide ships Tailwind's native scanner; its install script picks the platform binary
+allowBuilds:
+  "@tailwindcss/oxide": true
+# NativeWind 5 rc is tested against this lightningcss; newer ones fail to deserialize global.css
+overrides:
+  lightningcss: 1.30.1

@@ -1,0 +1,33 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+
+@import "nativewind/theme";
+@import "./styles/tokens.css";
+
+/* React Native picks a font file by family name, so each weight is its own family.
+   Learner screens on cinx-web set Plus Jakarta Sans (font-learn) on the whole page, so the app uses it everywhere. */
+@theme {
+  --font-sans: "PlusJakartaSans_500Medium";
+  --font-sans-regular: "PlusJakartaSans_400Regular";
+  --font-sans-medium: "PlusJakartaSans_500Medium";
+  --font-sans-semibold: "PlusJakartaSans_600SemiBold";
+  --font-sans-bold: "PlusJakartaSans_700Bold";
+  --font-sans-extrabold: "PlusJakartaSans_800ExtraBold";
+  --font-learn: "PlusJakartaSans_500Medium";
+  --font-learn-bold: "PlusJakartaSans_800ExtraBold";
+
+  /* em letter-spacing comes out far too tight on Android (words run together), so the web's tracking is in px */
+  --tracking-tighter: -0.8px;
+  --tracking-tight: -0.4px;
+}
+
+/* nativewind/theme sets --font-sans to the system font per platform at runtime, which beats @theme */
+:root {
+  @media ios {
+    --font-sans: "PlusJakartaSans_500Medium";
+  }
+  @media android {
+    --font-sans: "PlusJakartaSans_500Medium";
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "player": {
+    "openWeb": "Open on web",
+    "video": {
+      "answerQuestion": "Answer the question",
+      "questionsFailed": "Video questions did not load · Retry",
+      "rotate": "Rotate",
+      "forward": "Forward 10 seconds"
+    },
+    "notes": {
+      "placeholder": "Jot down the key idea…"
+    },
+    "article": {
+      "openDoc": "Open document",
+      "loadFailed": "Could not load the document"
+    },
+    "lab": {
+      "title": "Lab to do on the web",
+      "text": "Coding labs need an editor and a terminal, so they are not available on a phone. The rest of the course works as usual."
+    },
+    "assignment": {
+      "pick": "Choose files",
+      "retry": "Try again"
+    }
+  },
+  "course": {
+    "pageTitle": "Course",
+    "back": "Back",
+    "tabOutline": "Content",
+    "tabReviews": "Reviews"
+  },
+  "library": {
+    "continue": "Continue learning",
+    "count": "{{label}} · {{n}} courses",
+    "short": {
+      "all": "All",
+      "doing": "In progress",
+      "new": "Not started",
+      "done": "Done"
+    },
+    "filterLabel": "Filter courses"
+  },
+  "habitsLine": {
+    "streak": "{{n}}-day streak",
+    "noStreak": "No streak yet",
+    "longest": "Longest {{n}} days",
+    "hours": "<b>{{n}} hours</b> learned on cinx",
+    "done": "<b>{{n}} courses</b> finished"
+  }
+}

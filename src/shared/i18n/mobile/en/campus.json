@@ -1,0 +1,25 @@
+{
+  "intro": {
+    "title": "Cinx Campus",
+    "body": "A 3D campus to walk around, meet classmates and learn together.",
+    "points": {
+      "explore": {
+        "title": "Explore",
+        "body": "Tap to move, pinch to zoom."
+      },
+      "friends": {
+        "title": "Meet classmates",
+        "body": "See friends who are online and join them."
+      },
+      "voice": {
+        "title": "Talk by voice",
+        "body": "Chat live with people near you."
+      }
+    },
+    "data": "Campus uses more mobile data than other screens."
+  },
+  "loading": "Entering Campus…",
+  "error": {
+    "body": "Campus did not open. Check your connection and try again."
+  }
+}

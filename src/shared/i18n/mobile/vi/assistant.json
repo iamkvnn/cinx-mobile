@@ -1,0 +1,22 @@
+{
+  "history": {
+    "openFailed": "Chưa mở được cuộc trò chuyện này"
+  },
+  "paths": {
+    "status": {
+      "ACTIVE": "Đang học",
+      "PENDING_PAYMENT": "Chờ thanh toán",
+      "COMPLETED": "Hoàn thành",
+      "DROPPED": "Đã bỏ"
+    },
+    "noTemplates": "Chưa có mẫu lộ trình nào",
+    "pickCourses": "Chọn các khoá bạn muốn đưa vào lộ trình. CozX hoặc bạn có thể bớt bài ở bước sau.",
+    "noCourses": "Bạn chưa có khoá nào để chọn",
+    "continue_one": "Tiếp tục · {{count}} khoá",
+    "continue_other": "Tiếp tục · {{count}} khoá",
+    "draftBadge": "Bản nháp",
+    "titlePlaceholder": "Đặt tên lộ trình",
+    "askAi": "Chỉnh với CozX",
+    "openPath": "Xem lộ trình"
+  }
+}

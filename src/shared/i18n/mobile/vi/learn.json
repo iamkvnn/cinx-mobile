@@ -1,0 +1,50 @@
+{
+  "player": {
+    "openWeb": "Mở trên web",
+    "video": {
+      "answerQuestion": "Trả lời câu hỏi",
+      "questionsFailed": "Chưa tải được câu hỏi trong video · Thử lại",
+      "rotate": "Xoay màn hình",
+      "forward": "Tới 10 giây"
+    },
+    "notes": {
+      "placeholder": "Ghi lại ý chính…"
+    },
+    "article": {
+      "openDoc": "Mở tài liệu",
+      "loadFailed": "Chưa tải được tài liệu"
+    },
+    "lab": {
+      "title": "Bài lab làm trên web",
+      "text": "Bài lab lập trình cần trình soạn thảo và terminal nên chưa làm được trên điện thoại. Các bài khác của khoá bạn vẫn học bình thường."
+    },
+    "assignment": {
+      "pick": "Chọn file",
+      "retry": "Thử lại"
+    }
+  },
+  "course": {
+    "pageTitle": "Khoá học",
+    "back": "Quay lại",
+    "tabOutline": "Nội dung",
+    "tabReviews": "Đánh giá"
+  },
+  "library": {
+    "continue": "Tiếp tục học",
+    "count": "{{label}} · {{n}} khoá",
+    "short": {
+      "all": "Tất cả",
+      "doing": "Đang học",
+      "new": "Chưa học",
+      "done": "Đã xong"
+    },
+    "filterLabel": "Lọc khoá học"
+  },
+  "habitsLine": {
+    "streak": "Chuỗi {{n}} ngày",
+    "noStreak": "Chưa có chuỗi",
+    "longest": "Dài nhất {{n}} ngày",
+    "hours": "<b>{{n}} giờ</b> đã học trên cinx",
+    "done": "<b>{{n}} khoá</b> đã học xong"
+  }
+}

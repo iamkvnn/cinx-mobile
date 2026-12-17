@@ -1,0 +1,59 @@
+{
+  "common": {
+    "cancel": "Huỷ"
+  },
+  "celebration": {
+    "lost": "Chuỗi {{n}} ngày đã dừng. Học một bài hôm nay để nhen lại lửa."
+  },
+  "push": {
+    "channel": "Thông báo của Cinx"
+  },
+  "reminder": {
+    "title": "Đến giờ học rồi",
+    "body": "Mở Cinx và học một bài để giữ chuỗi ngày."
+  },
+  "profile": {
+    "week": "Tuần của tôi",
+    "plan": "Gói của tôi",
+    "policies": "Chính sách",
+    "signOutConfirm": "Đăng xuất khỏi Cinx trên máy này?",
+    "passwordFailed": "Chưa mở được trang đổi mật khẩu. Thử lại nhé."
+  },
+  "copy": {
+    "done": "Đã sao chép",
+    "failed": "Chưa sao chép được",
+    "action": "Sao chép",
+    "share": "Chia sẻ",
+    "link": "Sao chép liên kết"
+  },
+  "review": {
+    "write": "Viết đánh giá",
+    "edit": "Sửa đánh giá",
+    "sheetNew": "Viết đánh giá",
+    "sheetEdit": "Sửa đánh giá",
+    "exists": "Bạn đã đánh giá khoá này rồi. Mở lại trang để sửa.",
+    "tapStars": "Chạm vào sao để chấm điểm"
+  },
+  "avatar": {
+    "change": "Đổi ảnh",
+    "uploading": "Đang tải ảnh… {{pct}}%",
+    "denied": "Cinx chưa được phép đọc ảnh trong máy. Bật quyền trong Cài đặt rồi thử lại.",
+    "openSettings": "Mở Cài đặt",
+    "failed": "Chưa tải được ảnh, thử lại",
+    "tooBig": "Ảnh còn lớn hơn 1 MB. Chọn ảnh khác hoặc cắt nhỏ hơn.",
+    "saved": "Đã đổi ảnh đại diện",
+    "label": "Ảnh đại diện"
+  },
+  "plans": {
+    "upgradeTo": "Nâng cấp lên {{name}}",
+    "credits": "{{n}} credit CozX mỗi tháng",
+    "creditsUnlimited": "Credit CozX không giới hạn",
+    "compare": "So sánh chi tiết",
+    "change": "Đổi gói",
+    "limits": "Hạn mức",
+    "left": "Còn {{left}} / {{total}} credit CozX",
+    "leftUnlimited": "Không giới hạn credit CozX",
+    "yearTab": "Theo năm · {{pct}}",
+    "pages": "Gói {{n}} trên {{total}}"
+  }
+}

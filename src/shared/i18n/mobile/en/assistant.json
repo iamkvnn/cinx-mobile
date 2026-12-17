@@ -1,0 +1,22 @@
+{
+  "history": {
+    "openFailed": "Could not open this conversation"
+  },
+  "paths": {
+    "status": {
+      "ACTIVE": "In progress",
+      "PENDING_PAYMENT": "Awaiting payment",
+      "COMPLETED": "Completed",
+      "DROPPED": "Dropped"
+    },
+    "noTemplates": "No path templates yet",
+    "pickCourses": "Pick the courses to put in the path. You or CozX can trim lessons in the next step.",
+    "noCourses": "You have no courses to pick yet",
+    "continue_one": "Continue · {{count}} course",
+    "continue_other": "Continue · {{count}} courses",
+    "draftBadge": "Draft",
+    "titlePlaceholder": "Name your path",
+    "askAi": "Edit with CozX",
+    "openPath": "View path"
+  }
+}

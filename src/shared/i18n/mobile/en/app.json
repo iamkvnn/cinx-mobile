@@ -1,0 +1,57 @@
+{
+  "tabs": {
+    "home": "Home",
+    "learning": "Learning",
+    "review": "Review",
+    "campus": "Campus",
+    "profile": "Profile"
+  },
+  "signIn": {
+    "tagline": "Learn every day, review at the right time, really improve.",
+    "signIn": "Sign in",
+    "google": "Continue with Google",
+    "register": "Create an account",
+    "failed": "Couldn't sign you in. Please try again."
+  },
+  "error": {
+    "title": "Couldn't load",
+    "body": "Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "opening": "Opening the app…",
+  "finished": {
+    "seeCertificate": "See certificate",
+    "reviewCta": "Write a review",
+    "keepLearning": "Keep learning",
+    "stampLabel": "Course completion certificate"
+  },
+  "profile": {
+    "notSet": "Not set",
+    "add": "Add",
+    "done": "Done",
+    "learning": {
+      "goal": "Goal",
+      "level": "Level",
+      "minutes": "Time per day",
+      "language": "Course language",
+      "topicsCount_one": "{{count}} topic",
+      "topicsCount_other": "{{count}} topics",
+      "privacyFooter": "Usage statistics only record which features you use, never what you write, and are kept for 180 days.",
+      "goalsFooter": "cinx uses these choices to suggest courses and a study rhythm for you."
+    },
+    "display": {
+      "footer": "Applies to CozX, the streak flame and the celebrations after a lesson or a course, on every device you sign in on.",
+      "reminderGroup": "Study reminder",
+      "reminderTime": "Reminder time"
+    },
+    "security": {
+      "on": "On",
+      "off": "Off",
+      "required": "Required",
+      "type": "Type",
+      "lastUsed": "Last used",
+      "signedInAt": "Signed in since",
+      "signOutDevice": "Sign out this device"
+    }
+  }
+}
