@@ -46,5 +46,9 @@
     "longest": "Longest {{n}} days",
     "hours": "<b>{{n}} hours</b> learned on cinx",
     "done": "<b>{{n}} courses</b> finished"
+  },
+  "week": {
+    "minutesValue": "{{n}} min",
+    "ofGoal": "of a {{goal}} goal"
   }
 }

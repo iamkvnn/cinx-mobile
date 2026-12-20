@@ -1,5 +1,8 @@
 {
   "cart": {
+    "loadedOnly": "Chỉ lọc các đơn đã tải. Bấm xem thêm để tìm đơn cũ hơn.",
+    "unavailable": "Khoá học đã ngừng bán",
+    "changed": "Tổng tiền đã thay đổi. Vui lòng kiểm tra đơn trước khi thanh toán.",
     "button": "Giỏ hàng, {{n}} khoá"
   },
   "catalog": {

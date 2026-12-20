@@ -1,4 +1,4 @@
-import { Award, Bell, BookOpen, CalendarDays, CreditCard, Compass, ExternalLink, FileText, LogOut, MonitorCog, ShieldCheck, UserRound, type LucideIcon } from "lucide-react-native";
+import { Award, Bell, BookOpen, CalendarDays, CreditCard, Compass, ExternalLink, FileText, LogOut, MonitorCog, Receipt, ShieldCheck, UserRound, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { colors, ListGroup, ListItem } from "@/shared/ui";
@@ -28,6 +28,7 @@ export function ProfileMenu({ unread, onTab, onGo, onPolicies, onSignOut }: { un
         { key: "courses", icon: BookOpen, label: t("profile:menu.courses"), to: "/learning" },
         { key: "certificates", icon: Award, label: t("profile:menu.certificates"), to: "/certificates" },
         { key: "week", icon: CalendarDays, label: t("mEngage:profile.week"), to: "/week" },
+        { key: "orders", icon: Receipt, label: t("profile:orders.title"), to: "/orders" },
         { key: "plan", icon: CreditCard, label: t("mEngage:profile.plan"), to: "/my-plan" },
       ],
     },

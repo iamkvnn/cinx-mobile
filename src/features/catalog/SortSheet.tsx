@@ -9,24 +9,19 @@ export function SortSheet({
   open,
   onClose,
   value,
-  relevance,
   onPick,
 }: {
   open: boolean;
   onClose: () => void;
   value: CatalogSort;
-  relevance: boolean;
   onPick: (sort: CatalogSort) => void;
 }) {
   const { t } = useTranslation("catalog");
-  const options: CatalogSort[] = relevance
-    ? ["relevance", ...SORT_KEYS]
-    : [...SORT_KEYS];
   return (
     <Sheet open={open} onClose={onClose} title={t("sort.label")}>
       <View className="px-5 pb-2">
         <ListGroup plain inset={0} end={0}>
-          {options.map((sort) => (
+          {SORT_KEYS.map((sort) => (
             <Pressable
               key={sort}
               accessibilityRole="radio"

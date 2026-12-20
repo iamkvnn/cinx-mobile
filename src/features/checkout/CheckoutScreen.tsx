@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, CircleAlert, Lock, ShieldCheck, WifiOff } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cartSignature, checkoutKey, clearCheckoutKey, isVoucherError, priceOf, titleOf, useCartLines, useVoucherPreview, voucherErrorKey } from "@/features/cart/cart-data";
+import { selectedCourseIds, checkoutKey, clearCheckoutKey, isVoucherError, priceOf, titleOf, useCartLines, useVoucherPreview, voucherErrorKey } from "@/features/cart/cart-data";
 import { formatVnd } from "@/features/cart/format";
 import { Foot, Summary, totalsOf } from "@/features/cart/Summary";
 import { CourseImage } from "@/features/catalog/CourseImage";
@@ -24,36 +24,56 @@ export function CheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams<{ voucher?: string }>();
+  const params = useLocalSearchParams<{ courses?: string; voucher?: string }>();
   const code = params.voucher?.trim().toUpperCase() || null;
   const claims = useAuthStore((s) => s.claims);
-  const cart = useCartLines();
-  const lines = cart.data ?? [];
-  const signature = cartSignature(lines);
-  const preview = useVoucherPreview(code, signature);
+  const cart = useCartLines({ refreshOnOpen: true });
+  const requested = new Set(params.courses?.split(",").map((id) => id.trim()).filter(Boolean) ?? []);
+  const lines = (cart.data ?? []).filter((line) => requested.has(line.courseId));
+  const courseIds = selectedCourseIds(lines);
+  const validSelection = requested.size > 0 && lines.length === requested.size && lines.every((line) => line.sellable && !line.owned);
+  const preview = useVoucherPreview(validSelection ? code : null, courseIds);
+  const signature = JSON.stringify([claims?.sub, code, lines.map((line) => line.id).sort()]);
+  const submitting = useRef(false);
   const [method, setMethod] = useState<PaymentMethod>("vnpay");
   const [placing, setPlacing] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const discount = code && preview.data ? preview.data.discountAmount : 0;
+  const { total } = totalsOf(lines, discount);
+  const ready = validSelection && !cart.isError && !cart.isFetching && (!code || (preview.isSuccess && !preview.isFetching));
+
   async function place() {
+    if (!ready || submitting.current) return;
+    submitting.current = true;
     setPlacing(true);
     setError(null);
     try {
-      const order = (await OrderApi.checkout(code && preview.isSuccess ? { voucherCode: code } : {}, checkoutKey(signature))).data;
+      const order = (await OrderApi.checkout({ courseIds, ...(code ? { voucherCode: code } : {}) }, checkoutKey(signature))).data;
+      if (!order) throw new Error("Missing order");
       clearCheckoutKey(signature);
-      if (!order) throw new Error("no order");
-      // the emptied cart must not bounce this screen back to /cart while it leaves
       setLeaving(true);
+      queryClient.setQueryData(["orders", order.id], order);
       void queryClient.invalidateQueries({ queryKey: rootKeys.cart });
+      void queryClient.invalidateQueries({ queryKey: ["order-history"] });
+
+      // A full discount settles at checkout. A changed price must be reviewed before payment.
       let payFailed = false;
-      try {
-        await openPayment(order.id, method);
-      } catch {
-        payFailed = true;
+      const changed = order.totalAmount !== total;
+      if (order.status === "PENDING" && !changed && total > 0) {
+        try {
+          await openPayment(order.id, method);
+        } catch {
+          payFailed = true;
+        }
       }
-      router.replace({ pathname: "/orders/[id]", params: payFailed ? { id: order.id, payFailed: "1" } : { id: order.id } });
+      router.replace({
+        pathname: "/orders/[id]",
+        params: { id: order.id, ...(payFailed ? { payFailed: "1" } : {}), ...(changed ? { changed: "1" } : {}) },
+      });
     } catch (failure) {
+      submitting.current = false;
       const apiError = toApiError(failure);
       if (!apiError) {
         // network: keep the key, so pressing again replays the same checkout instead of creating a second order
@@ -72,7 +92,7 @@ export function CheckoutScreen() {
     }
   }
 
-  if (cart.isPending || (code && preview.isPending && lines.length > 0)) {
+  if (leaving || cart.isPending || (!validSelection && cart.isFetching) || (validSelection && code && preview.isPending)) {
     return (
       <Screen top={<CheckoutHeader step={2} />}>
         <ListSkeleton rows={3} />
@@ -91,13 +111,7 @@ export function CheckoutScreen() {
       </Screen>
     );
   }
-  // nothing to buy, a line the cart must resolve first, or a voucher that stopped applying: the cart shows why
-  if (!leaving && (lines.length === 0 || lines.some((l) => !l.sellable || l.owned) || (code && preview.isError))) {
-    return <Redirect href="/cart" />;
-  }
-
-  const discount = code && preview.data ? preview.data.discountAmount : 0;
-  const { total } = totalsOf(lines, discount);
+  if (!validSelection || (code && preview.isError)) return <Redirect href="/cart" />;
 
   return (
     <Screen top={<CheckoutHeader step={2} />} scroll={false}>
@@ -116,10 +130,12 @@ export function CheckoutScreen() {
               <Field label={t("cart:checkout.email")} value={claims?.email ?? "—"} />
             </View>
           </Block>
-          <Block n={2} title={t("cart:checkout.method")}>
-            <PaymentMethods value={method} onChange={setMethod} />
-          </Block>
-          <Block n={3} title={t("cart:checkout.courses", { n: lines.length })}>
+          {total > 0 ? (
+            <Block n={2} title={t("cart:checkout.method")}>
+              <PaymentMethods value={method} onChange={setMethod} />
+            </Block>
+          ) : null}
+          <Block n={total > 0 ? 3 : 2} title={t("cart:checkout.courses", { n: lines.length })}>
             {lines.map((line) => (
               <View key={line.courseId} className="flex-row items-center gap-3">
                 <View className="w-[72px]">
@@ -165,6 +181,7 @@ export function CheckoutScreen() {
           size="lg"
           icon={Lock}
           label={placing ? t("cart:checkout.placing") : t("cart:checkout.place", { total: formatVnd(total) })}
+          disabled={!ready || placing}
           loading={placing}
           onPress={() => void place()}
         />

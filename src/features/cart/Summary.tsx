@@ -1,4 +1,4 @@
-import { Infinity as InfinityIcon, ShieldCheck, TriangleAlert } from "lucide-react-native";
+import { Infinity as InfinityIcon, ShieldCheck } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text as RNText, View, type LayoutChangeEvent } from "react-native";
@@ -33,7 +33,6 @@ interface SummaryProps {
   /** Omitted on checkout, where the voucher is read-only. */
   onApply?: (code: string) => void;
   onClear?: () => void;
-  blocked?: { kind: "stopped" | "owned"; count: number } | null;
   title: string;
   eyebrow?: string;
   /** Replaces the lifetime and safe-payment footnotes. */
@@ -44,7 +43,7 @@ interface SummaryProps {
 }
 
 /** The summary as the course page's dark ticket, torn above the total: voucher, original price, discounts, total, footnotes (cinx-web CartSummary). */
-export function Summary({ lines, voucher, onApply, onClear, blocked, title, eyebrow, footnote, action, children }: SummaryProps) {
+export function Summary({ lines, voucher, onApply, onClear, title, eyebrow, footnote, action, children }: SummaryProps) {
   const { t } = useTranslation("cart");
   const [tearY, setTearY] = useState<number | null>(null);
   const discount = voucher?.discount ?? 0;
@@ -59,7 +58,7 @@ export function Summary({ lines, voucher, onApply, onClear, blocked, title, eyeb
           {eyebrow ? <RNText className="font-sans-extrabold text-xs uppercase tracking-[0.6px] text-pop">{eyebrow}</RNText> : null}
           <RNText className={`font-sans-extrabold text-xl text-white ${eyebrow ? "-mt-2" : ""}`}>{title}</RNText>
           {children}
-          {onApply && onClear ? <VoucherBox voucher={voucher} onApply={onApply} onClear={onClear} /> : applied ? <VoucherBox voucher={voucher} onApply={() => {}} onClear={() => {}} /> : null}
+          {onApply && onClear ? <VoucherBox voucher={voucher} onApply={onApply} onClear={onClear} /> : applied ? <VoucherBox voucher={voucher} /> : null}
           <Row label={t("summary.original")} value={formatVnd(original)} />
           {original > sold ? <Row save label={t("summary.courseDiscount")} value={`−${formatVnd(original - sold)}`} /> : null}
           {applied ? <Row save label={t("summary.voucher", { code: voucher.code })} value={`−${formatVnd(discount)}`} /> : null}
@@ -70,14 +69,6 @@ export function Summary({ lines, voucher, onApply, onClear, blocked, title, eyeb
             <RNText className="font-sans-semibold text-base text-white">{t("summary.total")}</RNText>
             <RNText className="font-sans-extrabold text-3xl text-white">{formatVnd(total)}</RNText>
           </View>
-          {blocked ? (
-            <View className="flex-row gap-2.5 rounded-xl bg-warn-subtle p-3">
-              <TriangleAlert size={17} color={colors.warn} />
-              <RNText className="flex-1 font-sans-bold text-[12.5px] leading-[18px] text-warn-strong">
-                {t(blocked.kind === "stopped" ? "summary.blockedStopped" : "summary.blockedOwned", { count: blocked.count })}
-              </RNText>
-            </View>
-          ) : null}
           {action}
           <View className="gap-2 pt-1">
             {footnote ?? (

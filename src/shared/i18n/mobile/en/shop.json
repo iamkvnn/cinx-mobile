@@ -1,5 +1,8 @@
 {
   "cart": {
+    "loadedOnly": "Only loaded orders are filtered. Show more to find older orders.",
+    "unavailable": "No longer on sale",
+    "changed": "The total has changed. Review the order before paying.",
     "button": "Cart, {{n}} courses"
   },
   "catalog": {

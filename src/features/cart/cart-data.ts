@@ -20,8 +20,12 @@ export const cartKeys = {
 
 export type WishLine = WishlistItemResponse & { course?: CourseResponse };
 
-export function useCartLines() {
-  return useQuery({ queryKey: cartKeys.lines, queryFn: CartApi.getCartLines });
+export function useCartLines({ refreshOnOpen = false } = {}) {
+  return useQuery({
+    queryKey: cartKeys.lines,
+    queryFn: CartApi.getCartLines,
+    refetchOnMount: refreshOnOpen ? "always" : true,
+  });
 }
 
 /** The number on the cart button. */
@@ -41,9 +45,9 @@ export function useWishlistLines() {
   });
 }
 
-/** The cart's identity for the voucher check and the checkout key: its course ids. */
-export function cartSignature(lines: CartLine[]) {
-  return lines.map((l) => l.courseId).sort().join(",");
+/** Only explicit, non-empty selections may reach commerce. An empty array means the whole cart there. */
+export function selectedCourseIds(lines: CartLine[]) {
+  return lines.map((line) => line.courseId).sort();
 }
 
 const acceptedCodes = new Set<string>();
@@ -58,15 +62,18 @@ export function forgetVoucher(code: string) {
 }
 
 /** The voucher preview, re-checked whenever the cart changes. */
-export function useVoucherPreview(code: string | null, signature: string) {
+export function useVoucherPreview(code: string | null, courseIds: string[]) {
   return useQuery({
-    queryKey: cartKeys.voucher(code ?? "", signature),
+    queryKey: cartKeys.voucher(code ?? "", courseIds.join(",")),
     queryFn: async () => {
-      const preview = (await VoucherApi.preview(code!)).data ?? null;
-      acceptedCodes.add(code!);
+      if (!code || !courseIds.length) throw new Error("Missing voucher or selection");
+      const preview = (await VoucherApi.preview(code, courseIds)).data;
+      if (!preview) throw new Error("Missing voucher preview");
+      acceptedCodes.add(code);
       return preview;
     },
-    enabled: Boolean(code) && signature.length > 0,
+    enabled: Boolean(code) && courseIds.length > 0,
+    staleTime: 0,
     retry: false,
   });
 }
@@ -84,7 +91,7 @@ export function titleOf(line: { title: string | null; course?: CourseResponse },
 
 const checkoutKeys = new Map<string, string>();
 
-/** One checkout key per cart content, so a retry never creates a second order. Kept in memory for the app's life. */
+/** Reuse the same key for retries of this buyer, cart rows and voucher in this app session. */
 export function checkoutKey(signature: string) {
   let key = checkoutKeys.get(signature);
   if (!key) {

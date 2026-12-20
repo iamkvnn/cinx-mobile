@@ -1,8 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { CategoryApi, CourseApi } from "@/shared/api/endpoints/course-api";
-import { RecommendationApi } from "@/shared/api/endpoints/recommendation-api";
-import type { CourseResponse, PaginatedApiResponse } from "@/shared/types";
-import type { CourseSearchParams, CourseSearchResult, CourseSearchSort } from "@/shared/types/course-recommendation";
+import type { CourseResponse } from "@/shared/types";
 import { courseKeys } from "@/shared/query/keys";
 
 /** The topics, with their course counts; the catalogue's filter sheet, the explore tiles and the search screen share it. */
@@ -19,13 +17,9 @@ export function populatedTopics<T extends { id?: string; courseCount?: number }>
 
 export const SORT_KEYS =["rating,desc", "enrollmentCount,desc", "createdAt,desc", "price,asc", "price,desc"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
-/** "relevance" is the hybrid search's own order, so only a query has it. */
-export type CatalogSort = SortKey | "relevance";
+export type CatalogSort = SortKey;
 
 export const PAGE_SIZE = 12;
-const HYBRID_LIMIT = 24;
-/** The hybrid search waits this long before the list falls back to the keyword search (a cold model can be slow). */
-const HYBRID_TIMEOUT_MS = 8_000;
 
 /** Course length buckets, in minutes; the upper bound is exclusive. */
 export const DURATION_PRESETS = [
@@ -43,7 +37,6 @@ export const PRICE_PRESETS = [
 ] as const;
 
 export const SORT_LABEL: Record<CatalogSort, string> = {
-  relevance: "sort.relevance",
   "rating,desc": "sort.rating",
   "enrollmentCount,desc": "sort.learners",
   "createdAt,desc": "sort.newest",
@@ -64,11 +57,9 @@ export interface CatalogFilters {
   duration?: DurationId;
 }
 
-export const defaultSort = (query?: string): CatalogSort => (query ? "relevance" : "rating,desc");
-
 export function initialFilters(seed: { query?: string; categoryId?: string; instructorId?: string }): CatalogFilters {
   const query = seed.query?.trim() || undefined;
-  return { query, sort: defaultSort(query), categoryId: seed.categoryId || undefined, instructorId: seed.instructorId || undefined, cert: false, sale: false };
+  return { query, sort: "rating,desc", categoryId: seed.categoryId || undefined, instructorId: seed.instructorId || undefined, cert: false, sale: false };
 }
 
 /** Filters other than the query and the sort: the ones "Xoá tất cả" clears. */
@@ -85,7 +76,7 @@ export function hasAnyFilter(f: CatalogFilters) {
 }
 
 /** The backend's JSON sort; the price shorthands sort on `discountedPrice`. */
-function sortParam(sort: SortKey) {
+export function sortParam(sort: SortKey) {
   const [field, direction] = sort.split(",");
   return JSON.stringify({ [field === "price" ? "discountedPrice" : field]: direction.toUpperCase() });
 }
@@ -97,7 +88,7 @@ function listParams(f: CatalogFilters, page: number) {
     page,
     size: PAGE_SIZE,
     query: f.query,
-    sort: sortParam(f.sort === "relevance" ? "rating,desc" : f.sort),
+    sort: sortParam(f.sort),
     rating: f.rating,
     priceFrom: f.priceFrom,
     priceTo: f.priceTo,
@@ -110,86 +101,7 @@ function listParams(f: CatalogFilters, page: number) {
   };
 }
 
-const SEARCH_SORTS: Record<CatalogSort, CourseSearchSort> = {
-  relevance: "relevance",
-  "rating,desc": "rating",
-  "enrollmentCount,desc": "popular",
-  "createdAt,desc": "newest",
-  "price,asc": "priceAsc",
-  "price,desc": "priceDesc",
-};
-
-/** A query goes to the hybrid search unless a filter it lacks is set (an instructor's courses, a length bucket). */
-function usesHybridSearch(f: CatalogFilters) {
-  return Boolean(f.query) && !f.instructorId && !f.duration;
-}
-
-function searchParams(f: CatalogFilters): CourseSearchParams {
-  return {
-    query: f.query ?? "",
-    categoryId: f.categoryId,
-    minRating: f.rating,
-    minPrice: f.priceFrom,
-    maxPrice: f.priceTo,
-    hasCertificate: f.cert || undefined,
-    onSale: f.sale || undefined,
-    sort: SEARCH_SORTS[f.sort],
-    limit: HYBRID_LIMIT,
-  };
-}
-
-export type CatalogPage = PaginatedApiResponse<CourseResponse> & { hybrid?: boolean };
-
-/** Runs `run` with a signal that aborts after `ms` or when `outer` aborts (Hermes has no AbortSignal.timeout). */
-async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number, outer: AbortSignal) {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  outer.addEventListener("abort", abort);
-  const timer = setTimeout(abort, ms);
-  try {
-    return await run(controller.signal);
-  } finally {
-    clearTimeout(timer);
-    outer.removeEventListener("abort", abort);
-  }
-}
-
-function toCourse(hit: CourseSearchResult): CourseResponse {
-  return {
-    id: hit.courseId,
-    title: hit.title,
-    description: hit.description ?? undefined,
-    category: hit.categoryId ? { id: hit.categoryId, name: hit.categoryName ?? undefined } : undefined,
-    instructor: hit.instructorId ? { id: hit.instructorId, name: hit.instructorName ?? undefined } : undefined,
-    images: hit.imageUrls.map((imageUrl) => ({ imageUrl })),
-    price: hit.price ?? undefined,
-    discountedPrice: hit.discountedPrice ?? undefined,
-    rating: hit.rating ?? undefined,
-    enrollmentCount: hit.enrollmentCount ?? undefined,
-    duration: hit.duration ?? undefined,
-    hasCertificate: hit.hasCertificate,
-    certificateTitle: hit.certificateTitle ?? undefined,
-    isInSubscription: hit.isInSubscription,
-    status: "PUBLISHED",
-  };
-}
-
-/**
- * One page of the catalog. A query goes to the hybrid search first (relevance, up to 24, no pages); any failure,
- * or nothing matching the words, falls back to learning's keyword list, so search never breaks the screen.
- */
-export async function loadCatalogPage(f: CatalogFilters, page: number, signal: AbortSignal): Promise<CatalogPage> {
-  if (page === 1 && usesHybridSearch(f)) {
-    try {
-      const found = await withTimeout((s) => RecommendationApi.search(searchParams(f), s), HYBRID_TIMEOUT_MS, signal);
-      if (found.topicMatched) {
-        const data = found.results.map(toCourse);
-        return { success: true, message: "", data, meta: { page: 1, limit: data.length, totalElements: data.length, totalPages: 1 }, hybrid: true };
-      }
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
-  }
+export function loadCatalogPage(f: CatalogFilters, page: number, signal: AbortSignal) {
   return CourseApi.getAllCourses(listParams(f, page), { signal });
 }
 
@@ -197,7 +109,7 @@ export async function loadCatalogPage(f: CatalogFilters, page: number, signal: A
 export function pricesOf(course: CourseResponse) {
   const price = course.price ?? 0;
   const sale = course.discountedPrice;
-  const effective = sale != null && sale < price ? sale : price;
-  const off = sale != null && price > sale ? Math.round((1 - sale / price) * 100) : 0;
-  return { price, effective, off, was: off > 0 ? price : null };
+  const effective = sale != null && sale > 0 && sale < price ? sale : price;
+  const off = effective < price ? Math.round((1 - effective / price) * 100) : 0;
+  return { price, effective, off, was: effective < price ? price : null };
 }

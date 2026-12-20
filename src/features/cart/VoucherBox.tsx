@@ -8,7 +8,7 @@ import { formatVnd } from "./format";
 export type VoucherState = { code: string; discount?: number; error?: string; checking?: boolean } | null;
 
 /** The voucher field on the dark summary: none, applied (with a clear button) or the reason a code failed (cinx-web CartSummary). */
-export function VoucherBox({ voucher, onApply, onClear }: { voucher: VoucherState; onApply: (code: string) => void; onClear: () => void }) {
+export function VoucherBox({ voucher, onApply, onClear }: { voucher: VoucherState; onApply?: (code: string) => void; onClear?: () => void }) {
   const { t } = useTranslation("cart");
   const [draft, setDraft] = useState(voucher?.error ? voucher.code : "");
   const applied = voucher && voucher.discount != null && !voucher.error;
@@ -20,21 +20,24 @@ export function VoucherBox({ voucher, onApply, onClear }: { voucher: VoucherStat
         <RNText className="min-w-0 flex-1 font-sans-bold text-[13px] leading-[18px] text-pop">
           <RNText className="font-sans-extrabold">{voucher.code}</RNText> · {t("voucher.applied", { amount: formatVnd(voucher.discount ?? 0) })}
         </RNText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("voucher.clear")}
-          onPress={() => {
-            setDraft("");
-            onClear();
-          }}
-          className="size-[26px] items-center justify-center rounded-lg bg-white/10 active:bg-white/20"
-        >
-          <X size={13} color={colors.white} />
-        </Pressable>
+        {onClear ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("voucher.clear")}
+            onPress={() => {
+              setDraft("");
+              onClear();
+            }}
+            className="size-10 items-center justify-center rounded-full bg-white/10 active:bg-white/20"
+          >
+            <X size={16} color={colors.white} />
+          </Pressable>
+        ) : null}
       </View>
     );
   }
 
+  if (!onApply) return null;
   const submit = () => {
     if (draft.trim()) onApply(draft.trim().toUpperCase());
   };
@@ -66,6 +69,9 @@ export function VoucherBox({ voucher, onApply, onClear }: { voucher: VoucherStat
         <View className="flex-row gap-1.5">
           <CircleAlert size={15} color={colors.badSubtle} />
           <RNText className="flex-1 font-sans-bold text-[12.5px] leading-[17px] text-bad-subtle">{voucher.error}</RNText>
+          <Pressable accessibilityRole="button" onPress={() => { setDraft(""); onClear?.(); }} className="py-1">
+            <RNText className="font-sans-bold text-xs text-white underline">{t("voucher.clear")}</RNText>
+          </Pressable>
         </View>
       ) : null}
     </View>

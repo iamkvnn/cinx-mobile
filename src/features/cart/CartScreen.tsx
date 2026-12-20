@@ -6,8 +6,8 @@ import { FlatList, Pressable, ScrollView, Text as RNText, useWindowDimensions, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, colors, EmptyState, ListSkeleton, RollingNumber, Screen, SwipeRow, useCollapsingHeader, Notice } from "@/shared/ui";
 import { CourseImage } from "@/features/catalog/CourseImage";
-import { CartLine } from "./CartLine";
-import { cartSignature, forgetVoucher, priceOf, useCartActions, useCartLines, useVoucherPreview, useWishlistLines, voucherErrorKey, voucherWasAccepted, type AddResult, type WishLine } from "./cart-data";
+import { CartCheckbox, CartLine } from "./CartLine";
+import { selectedCourseIds, forgetVoucher, priceOf, useCartActions, useCartLines, useVoucherPreview, useWishlistLines, voucherErrorKey, voucherWasAccepted, type AddResult, type WishLine } from "./cart-data";
 import { formatVnd } from "./format";
 import { Summary, totalsOf } from "./Summary";
 import type { VoucherState } from "./VoucherBox";
@@ -28,29 +28,33 @@ export function CartScreen() {
   const LargeTitle = large.LargeTitle;
 
   const lines = cart.data ?? [];
-  const signature = cartSignature(lines);
-  const preview = useVoucherPreview(code, signature);
+  // Cart row IDs change on re-add, so an old choice never selects a new purchase.
+  const [selected, setSelected] = useState<string[]>([]);
+  const buyable = lines.filter((line) => line.sellable && !line.owned);
+  const picked = buyable.filter((line) => selected.includes(line.id));
+  const allPicked = picked.length > 0 && picked.length === buyable.length;
+  const courseIds = selectedCourseIds(picked);
+  const preview = useVoucherPreview(code, courseIds);
 
   const inCart = new Set(lines.map((l) => l.courseId));
   const wished = new Set((wishlist.data ?? []).map((w) => w.courseId));
   const strip = (wishlist.data ?? []).filter((w) => !inCart.has(w.courseId));
-  const stopped = lines.filter((l) => !l.sellable).length;
-  const owned = lines.filter((l) => l.sellable && l.owned).length;
-  const blocked = stopped ? { kind: "stopped" as const, count: stopped } : owned ? { kind: "owned" as const, count: owned } : null;
-
   let voucher: VoucherState = null;
-  if (code) {
+  if (code && picked.length) {
     if (preview.isPending) voucher = { code, checking: true };
     else if (preview.isError) {
       voucher = { code, error: voucherWasAccepted(code) ? t("cart:voucher.errors.dropped", { code }) : t(`cart:${voucherErrorKey(preview.error)}`, { code }) };
     } else voucher = { code, discount: preview.data?.discountAmount ?? 0 };
   }
   const discount = voucher?.discount ?? 0;
-  const { total } = totalsOf(lines, discount);
-  const saved = lines.filter((l) => l.sellable && !l.owned).reduce((sum, l) => sum + ((priceOf(l).was ?? priceOf(l).price) - priceOf(l).price), 0) + discount;
+  const { original, total } = totalsOf(picked, discount);
+  const saved = original - total;
+  const canProceed = picked.length > 0 && (!code || (preview.isSuccess && !preview.isFetching));
 
-  const proceed = () =>
-    router.push(voucher && voucher.discount != null && !voucher.error ? { pathname: "/checkout", params: { voucher: voucher.code } } : "/checkout");
+  function proceed() {
+    if (!canProceed) return;
+    router.push({ pathname: "/checkout", params: { courses: courseIds.join(","), ...(code ? { voucher: code } : {}) } });
+  }
 
   const noticeBanner = notice && notice !== "added" ? (
     <Notice tone="bad">{notice === "owned" ? t("cart:toast.owned") : notice === "stopped" ? t("cart:toast.stopped") : t("cart:toast.failed")}</Notice>
@@ -129,6 +133,14 @@ export function CartScreen() {
                 <RNText className="font-sans-bold text-fg">{t("cart:count", { n: lines.length })}</RNText>
                 {saved > 0 ? t("cart:saving", { amount: formatVnd(saved) }) : ""}
               </RNText>
+              {buyable.length ? (
+                <CartCheckbox
+                  checked={allPicked}
+                  label={t("cart:selectAll")}
+                  text={t("cart:selectAll") + " · " + t("cart:selectedOf", { n: picked.length, total: buyable.length })}
+                  onPress={() => setSelected(allPicked ? [] : buyable.map((line) => line.id))}
+                />
+              ) : null}
               {noticeBanner}
             </View>
           }
@@ -141,6 +153,8 @@ export function CartScreen() {
               >
                 <CartLine
                   line={item}
+                  selected={selected.includes(item.id)}
+                  onSelect={() => setSelected((ids) => ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id])}
                   wished={wished.has(item.courseId)}
                   busy={actions.busy === `wish:${item.courseId}`}
                   onToggleWish={() => void actions.toggleWish(item.courseId, wished.has(item.courseId))}
@@ -152,15 +166,20 @@ export function CartScreen() {
           ListFooterComponent={
             <View className="mt-3 gap-8">
               <Summary
-                eyebrow={t("cart:count", { n: lines.length })}
-                lines={lines}
+                eyebrow={t("cart:summary.selectedEyebrow", { n: picked.length })}
+                lines={picked}
                 voucher={voucher}
-                onApply={setCode}
+                onApply={picked.length ? (next) => {
+                  if (next === code) void preview.refetch();
+                  else setCode(next);
+                } : undefined}
                 onClear={() => {
                   if (code) forgetVoucher(code);
                   setCode(null);
                 }}
-                blocked={blocked}
+                action={!picked.length && buyable.length ? (
+                  <RNText className="font-sans-semibold text-sm text-white">{t("cart:summary.pickOne")}</RNText>
+                ) : null}
                 title={t("cart:summary.title")}
               />
               {wishStrip}
@@ -172,7 +191,7 @@ export function CartScreen() {
             <RNText className="font-sans-semibold text-xs text-fg-muted">{t("cart:summary.totalShort")}</RNText>
             <RollingNumber value={total} format={formatVnd} className="font-sans-extrabold text-lg text-fg" />
           </View>
-          <Button className="flex-1" variant="pop" size="lg" label={t("cart:summary.proceed")} iconRight={ArrowRight} disabled={Boolean(blocked)} onPress={proceed} />
+          <Button className="flex-1" variant="pop" size="lg" label={t("cart:summary.proceed")} iconRight={ArrowRight} disabled={!canProceed} onPress={proceed} />
         </View>
       </>
     );

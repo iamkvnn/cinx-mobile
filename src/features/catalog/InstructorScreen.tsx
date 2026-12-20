@@ -13,7 +13,7 @@ import { env } from "@/shared/config/env";
 import { copyText, shareText } from "@/shared/lib/copy";
 import type { InstructorPublicResponse } from "@/shared/types";
 import { Button, colors, EmptyState, IconButton, ListSkeleton, Screen } from "@/shared/ui";
-import { SORT_LABEL, type CatalogSort } from "./catalog-model";
+import { SORT_LABEL, sortParam, type CatalogSort } from "./catalog-model";
 import { CourseCard, RoundImage } from "./CourseCard";
 import { useEnrolledIds } from "./enrolled";
 import { Gradient } from "./ink";
@@ -64,7 +64,7 @@ export function InstructorScreen() {
     queryKey: instructorKeys.courses(instructorId, categoryId, sort),
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
-      CourseApi.getAllCourses({ instructorId, categoryId, page: pageParam, size: PAGE_SIZE, sort: sortJson(sort) }, { signal }),
+      CourseApi.getAllCourses({ instructorId, categoryId, page: pageParam, size: PAGE_SIZE, sort: sortParam(sort) }, { signal }),
     getNextPageParam: (last, _all, page) => (page < (last.meta?.totalPages ?? 1) ? page + 1 : undefined),
     placeholderData: keepPreviousData,
     enabled: Boolean(instructorId) && hasCourses && tab === "courses",
@@ -246,15 +246,9 @@ export function InstructorScreen() {
         }}
         ListFooterComponent={courses.isFetchingNextPage ? <ActivityIndicator className="py-4" color={colors.brand} /> : undefined}
       />
-      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} value={sort} relevance={false} onPick={setSort} />
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} value={sort} onPick={setSort} />
     </Screen>
   );
-}
-
-/** The backend's JSON sort; the price shorthands sort on `discountedPrice`. */
-function sortJson(sort: CatalogSort) {
-  const [field, direction] = (sort === "relevance" ? "rating,desc" : sort).split(",");
-  return JSON.stringify({ [field === "price" ? "discountedPrice" : field]: direction.toUpperCase() });
 }
 
 /** A category filter pill with its course count. */

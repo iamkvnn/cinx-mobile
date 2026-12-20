@@ -5,6 +5,7 @@ import { Pressable, Text as RNText, View } from "react-native";
 import type { CourseResponse } from "@/shared/types";
 import { colors, Text } from "@/shared/ui";
 import { Image } from "@/shared/ui/styled";
+import { pricesOf } from "@/features/catalog/catalog-model";
 import { formatNumber, formatVnd } from "@/features/cart/format";
 
 /**
@@ -14,10 +15,7 @@ import { formatNumber, formatVnd } from "@/features/cart/format";
 export function CourseTile({ course, note, action, onPress, className = "w-64" }: { course: CourseResponse; note?: ReactNode; action?: ReactNode; onPress: () => void; className?: string }) {
   const { t } = useTranslation();
   const image = course.images?.[0]?.imageUrl;
-  const sale = course.discountedPrice;
-  const price = course.price ?? 0;
-  const effective = sale ?? price;
-  const original = sale != null && sale < price ? price : null;
+  const { effective, was: original } = pricesOf(course);
   const hours = course.duration ? Math.max(1, Math.round(course.duration / 60)) : null;
   const instructor = course.instructor;
   return (

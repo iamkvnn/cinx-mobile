@@ -8,10 +8,13 @@
     "stepOf": "{{n}}/3 · {{name}}",
     "secure": "Thanh toán an toàn"
   },
+  "selectAll": "Chọn tất cả",
+  "selectedOf": "Đã chọn {{n}}/{{total}} khoá",
   "count": "{{n}} khoá học",
   "saving": " · bạn đang tiết kiệm {{amount}}",
   "none": "Chưa có khoá nào",
   "line": {
+    "selectLabel": "Chọn {{title}} để thanh toán",
     "by": "Giảng viên {{name}}",
     "lessons": "{{n}} bài",
     "hours": "{{n}} giờ",
@@ -29,6 +32,8 @@
     "untitled": "Khoá học"
   },
   "summary": {
+    "selectedEyebrow": "Đã chọn {{n}} khoá học",
+    "pickOne": "Chọn ít nhất một khoá để thanh toán",
     "title": "Tóm tắt",
     "original": "Giá gốc",
     "courseDiscount": "Giảm giá khoá học",
@@ -47,6 +52,7 @@
     "clear": "Bỏ voucher",
     "applied": "Giảm {{amount}}",
     "errors": {
+      "pickFirst": "Chọn ít nhất một khoá để áp mã {{code}}.",
       "notFound": "Mã {{code}} không tồn tại.",
       "VOUCHER_EXPIRED": "Mã {{code}} đã hết hạn. Thử mã khác nhé.",
       "VOUCHER_NOT_ACTIVE": "Mã {{code}} chưa dùng được lúc này.",
@@ -92,7 +98,7 @@
     "order": "Đơn hàng",
     "place": "Đặt hàng · {{total}}",
     "placing": "Đang tạo đơn…",
-    "terms": "Bấm \"Đặt hàng\" là bạn đồng ý Điều khoản sử dụng",
+    "terms": "Bấm \"Đặt hàng\" là bạn đồng ý <a>Điều khoản sử dụng</a>",
     "errorTitle": "Chưa đặt được hàng",
     "errors": {
       "COURSE_UNAVAILABLE_FOR_PURCHASE": "Có khoá vừa ngừng bán. Quay lại giỏ để xoá khoá đó.",
@@ -108,8 +114,8 @@
     "learning": "Học tập của tôi"
   },
   "appReturn": {
-    "title": "Thanh toán xong rồi",
-    "text": "Đang mở ứng dụng Cinx để xem đơn hàng của bạn.",
+    "title": "Quay lại ứng dụng",
+    "text": "Đang mở ứng dụng cinx để bạn xem kết quả thanh toán.",
     "open": "Mở ứng dụng Cinx",
     "web": "Xem đơn hàng trên web",
     "missing": "Chưa tìm thấy đơn hàng để mở trong ứng dụng.",

@@ -15,6 +15,7 @@ import { toApiError } from "@/shared/api/errors";
 import type { CourseResponse, OrderResponse } from "@/shared/types";
 import { Button, colors, EmptyState, ListSkeleton, Screen, Notice } from "@/shared/ui";
 import { openPayment, type PaymentMethod } from "./api";
+import { courseKeys, rootKeys } from "@/shared/query/keys";
 import { CheckoutHeader } from "./CheckoutHeader";
 import { PaymentMethods } from "./PaymentMethods";
 
@@ -29,7 +30,7 @@ export function OrderScreen() {
   const { t } = useTranslation(["cart", "mShop"]);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams<{ id: string; payFailed?: string }>();
+  const params = useLocalSearchParams<{ id: string; payFailed?: string; changed?: string }>();
   const orderId = params.id ?? "";
   const claims = useAuthStore((s) => s.claims);
   const actions = useCartActions();
@@ -37,7 +38,8 @@ export function OrderScreen() {
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>("vnpay");
-  const [notice, setNotice] = useState<string | null>(params.payFailed ? t("cart:toast.payFailed") : null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [linkFailed, setLinkFailed] = useState(params.payFailed === "1");
 
   const order = useQuery({
     queryKey: ["orders", orderId],
@@ -48,6 +50,17 @@ export function OrderScreen() {
     retry: (count, error) => toApiError(error)?.status !== 404 && count < 2,
     refetchInterval: (query) => (query.state.data?.status === "PENDING" && !stale ? POLL_MS : false),
   });
+  const status = order.data?.status;
+  useEffect(() => {
+    if (!status) return;
+    void queryClient.invalidateQueries({ queryKey: ["order-history"] });
+    if (status === "PAID") {
+      void queryClient.invalidateQueries({ queryKey: courseKeys.enrolledIds });
+      void queryClient.invalidateQueries({ queryKey: rootKeys.myLearning });
+      void queryClient.invalidateQueries({ queryKey: rootKeys.cart });
+    }
+  }, [orderId, status, queryClient]);
+
   const courses = useQuery({
     queryKey: ["orders", orderId, "courses"],
     queryFn: () => fetchCoursesById((order.data?.items ?? []).map((i) => i.courseId)),
@@ -71,17 +84,16 @@ export function OrderScreen() {
   async function pay() {
     setBusy(true);
     setNotice(null);
+    setLinkFailed(false);
     try {
       await openPayment(orderId, method);
       pollAgain();
     } catch (error) {
       const status = toApiError(error)?.status;
-      // 400 and 409: this gateway or this order cannot be paid now; the refreshed order shows which
-      if (status === 400 || status === 409) {
-        setNotice(t("cart:toast.payUnavailable"));
-        await order.refetch();
-      } else {
-        setNotice(t("cart:toast.payFailed"));
+      const latest = await order.refetch();
+      if (latest.data?.status === "PENDING") {
+        if (status === 400 || status === 409) setNotice(t("cart:toast.payUnavailable"));
+        else setLinkFailed(true);
       }
     } finally {
       setBusy(false);
@@ -252,7 +264,9 @@ export function OrderScreen() {
 
   return (
     <Screen top={header}>
-      {notice ? <Notice tone="bad">{notice}</Notice> : null}
+      {current.status === "PENDING" && params.changed === "1" ? <Notice tone="bad">{t("mShop:cart.changed")}</Notice> : null}
+      {current.status === "PENDING" && linkFailed && order.isFetchedAfterMount ? <Notice tone="bad">{t("cart:toast.payFailed")}</Notice> : null}
+      {current.status !== "PAID" && notice ? <Notice tone="bad">{notice}</Notice> : null}
       {band}
       <View className="gap-2.5 rounded-2xl bg-surface p-5">
         <View className="mb-1 flex-row items-center gap-2">

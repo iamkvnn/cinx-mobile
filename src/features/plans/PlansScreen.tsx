@@ -256,7 +256,7 @@ export function PlansScreen() {
         <View className="px-4">
           <ListGroup footer={t("plans:note")}>
             <ListItem icon={Columns3} label={t("mEngage:plans.compare")} onPress={() => setCompare(true)} />
-            <ListItem icon={Award} label={t("plans:mine.label")} detail={current ? holdName : t("plans:mine.noneTitle")} onPress={() => router.push("/my-plan")} />
+            <ListItem icon={Award} label={t("plans:mine.labelLearner")} detail={current ? holdName : t("plans:mine.noneTitle")} onPress={() => router.push("/my-plan")} />
           </ListGroup>
         </View>
       </ScrollView>

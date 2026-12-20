@@ -10,7 +10,7 @@ import { TextLink } from "./TextLink";
 
 /** The week in two lines: minutes against the plan's goal, and the streak. Figures sit in sentences, not tiles. */
 export function WeekGoalCard({ days, today, weekSeconds, goalMinutes, streak }: { days: { date: string; seconds: number }[]; today?: string; weekSeconds: number | null; goalMinutes: number | null; streak: number | null }) {
-  const { t } = useTranslation(["learnerHome", "myLearning"]);
+  const { t } = useTranslation(["learnerHome", "myLearning", "mLearn"]);
   const router = useRouter();
   const labels = t("myLearning:week.days", { returnObjects: true }) as string[];
   const peak = Math.max(1, ...days.map((d) => d.seconds));
@@ -29,8 +29,8 @@ export function WeekGoalCard({ days, today, weekSeconds, goalMinutes, streak }: 
             </View>
             <View className="flex-1">
               <View className="flex-row flex-wrap items-center">
-                <RollingNumber value={minutes} format={(n) => t("learnerHome:week.minutesValue", { n })} className="font-sans-extrabold text-sm text-fg" />
-                <Text className="font-sans-medium text-sm text-fg-muted"> {goalMinutes ? t("learnerHome:week.ofGoal", { goal: clock(goalMinutes) }) : t("learnerHome:week.studiedSuffix")}</Text>
+                <RollingNumber value={minutes} format={(n) => t("mLearn:week.minutesValue", { n })} className="font-sans-extrabold text-sm text-fg" />
+                <Text className="font-sans-medium text-sm text-fg-muted"> {goalMinutes ? t("mLearn:week.ofGoal", { goal: clock(goalMinutes) }) : t("learnerHome:week.studiedSuffix")}</Text>
               </View>
               {goalMinutes ? <Text className="font-sans-medium text-xs text-fg-muted">{left > 0 ? t("learnerHome:week.left", { left: clock(left) }) : t("learnerHome:week.reached")}</Text> : null}
             </View>

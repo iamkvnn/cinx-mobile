@@ -24,8 +24,7 @@ export function useCoursePurchase(courseId: string, inCart: boolean, wishlisted:
   }
 
   async function buyNow() {
-    // checkout covers the whole cart, so "buy now" = make sure it is in the cart, then check out
-    if (inCart || (await addToCart())) router.push("/checkout");
+    if (inCart || (await addToCart())) router.push({ pathname: "/checkout", params: { courses: courseId } });
   }
 
   async function toggleWishlist() {

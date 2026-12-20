@@ -1,6 +1,5 @@
 import * as WebBrowser from "expo-web-browser";
 import { apiClient } from "@/shared/api/client";
-import { idempotencyHeaders, newIdempotencyKey } from "@/shared/api/idempotency";
 import type { ApiResponse, PaymentLinkResponse, PaymentProvider } from "@/shared/types";
 
 /** The three tiles on the payment picker; each is one gateway behind the order's payment link. */
@@ -12,21 +11,9 @@ export const PROVIDER_OF: Record<PaymentMethod, PaymentProvider> = {
   card: "STRIPE",
 };
 
-const paymentKeys = new Map<string, string>();
-
-/**
- * A payment link for my own PENDING order, marked as a mobile payment so the gateway returns to the
- * web bridge page (`/payment/app-return`), which opens `cinx://orders/{id}`. The key is reused for a retry
- * of the same order and gateway.
- */
+/** Only a mobile return URL can bring the browser session back to this app. */
 export function createMobilePayment(orderId: string, provider: PaymentProvider): Promise<ApiResponse<PaymentLinkResponse>> {
-  const slot = `${orderId}:${provider}`;
-  let key = paymentKeys.get(slot);
-  if (!key) {
-    key = newIdempotencyKey();
-    paymentKeys.set(slot, key);
-  }
-  return apiClient.post(`/api/v1/orders/${orderId}/payments`, { provider, client: "MOBILE" }, { headers: idempotencyHeaders(key) });
+  return apiClient.post(`/api/v1/orders/${orderId}/payments`, { provider, client: "MOBILE" });
 }
 
 /**

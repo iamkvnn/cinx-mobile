@@ -90,7 +90,7 @@ export function DraftHeader({ data, actions, onAskAi }: { data: DraftData; actio
             >
               {saving
                 ? t("ws.sync.saving")
-                : t("ws.sync.saved", { version: action?.version })}
+                : t("ws.sync.draft")}
             </Text>
           </View>
         </View>

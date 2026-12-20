@@ -102,7 +102,7 @@ export function ChatComposer({ chat, pageName, bottomInset }: { chat: ChatContro
         </View>
       </View>
       <Text className="font-sans mt-1.5 text-center text-xs text-fg-subtle">
-        {usage.data ? `${t("agent.credits", { used: usage.data.used, limit: usage.data.limit ?? "∞" })} · ` : ""}
+        {usage.data ? `${usage.data.limit == null ? t("agent.creditsUnlimited") : t("credits.tooltip", { left: Math.max(0, usage.data.limit - usage.data.used), limit: usage.data.limit })} · ` : ""}
         {t("agent.disclaimer")}
       </Text>
     </View>

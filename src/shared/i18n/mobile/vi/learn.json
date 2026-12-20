@@ -46,5 +46,9 @@
     "longest": "Dài nhất {{n}} ngày",
     "hours": "<b>{{n}} giờ</b> đã học trên cinx",
     "done": "<b>{{n}} khoá</b> đã học xong"
+  },
+  "week": {
+    "minutesValue": "{{n}} phút",
+    "ofGoal": "trên mục tiêu {{goal}}"
   }
 }

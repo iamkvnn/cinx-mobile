@@ -16,7 +16,6 @@ import {
   SORT_LABEL,
   categoriesQuery,
   populatedTopics,
-  defaultSort,
   hasAnyFilter,
   initialFilters,
   loadCatalogPage,
@@ -102,7 +101,7 @@ export function CatalogScreen() {
     queryKey: ["courses", "catalog", filters],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadCatalogPage(filters, pageParam, signal),
-    getNextPageParam: (last, _all, page) => (!last.hybrid && page < (last.meta?.totalPages ?? 1) ? page + 1 : undefined),
+    getNextPageParam: (last, _all, page) => (page < (last.meta?.totalPages ?? 1) ? page + 1 : undefined),
   });
 
   const courses = useMemo(() => catalog.data?.pages.flatMap((p) => p.data ?? []) ?? [], [catalog.data]);
@@ -118,11 +117,7 @@ export function CatalogScreen() {
   const searchMode = Boolean(filters.query) || keys.length > 0 || listOnly;
 
   const change = (patch: Partial<CatalogFilters>) => setFilters((f) => ({ ...f, ...patch }));
-  // a new query brings the sort that suits it (relevance) unless the reader picked another
-  const commitQuery = useCallback(
-    (query?: string) => setFilters((f) => ({ ...f, query, sort: f.sort === defaultSort(f.query) ? defaultSort(query) : f.sort })),
-    [],
-  );
+  const commitQuery = useCallback((query?: string) => setFilters((f) => ({ ...f, query })), []);
   const toTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
   // a rail's "Xem tất cả", or a topic tile: the results list with that sort or topic
   const openList = (patch: Partial<CatalogFilters>) => {
@@ -370,7 +365,7 @@ export function CatalogScreen() {
         onChange={change}
         onClearAll={() => setFilters(withoutFilters(filters))}
       />
-      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} value={filters.sort} relevance={Boolean(filters.query)} onPick={(sort) => change({ sort })} />
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} value={filters.sort} onPick={(sort) => change({ sort })} />
     </>
   );
 
