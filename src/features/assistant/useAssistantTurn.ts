@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AssistantApi } from "@/shared/api/endpoints/assistant-api";
+import { applyStep, followStream, historyView, visibleTurns, withLink, type TurnStep } from "@/shared/api/assistant-stream";
 import { toApiError } from "@/shared/api/errors";
 import { newIdempotencyKey } from "@/shared/api/idempotency";
 import type {
@@ -11,13 +12,10 @@ import { applyAgentChanges } from "./changes";
 import { assistantKeys } from "./queries";
 import { resumeAssistantTurn, streamAssistantTurn } from "./sse-native";
 
-export interface TurnStep {
-  callId: string;
-  name: string;
-  status: "run" | "done" | "error";
-}
+export type { TurnStep } from "@/shared/api/assistant-stream";
 
 export interface TurnProblem {
+  retryAllowed?: boolean;
   code: string;
   detail: string;
 }
@@ -26,6 +24,9 @@ export interface TurnView {
   key: string;
   /** The server's id of the turn, which a report of the answer refers to; set once the stream opens. */
   turnId?: string;
+  retryOfTurnId?: string | null;
+  sourceWindow?: { first?: string; last?: string; truncated: boolean };
+  request?: Omit<Parameters<typeof streamAssistantTurn>[0], "onEvent" | "signal">;
   message: string;
   text: string;
   plan: string[];
@@ -44,13 +45,6 @@ export interface TurnView {
 /** Problems that stop the panel itself, not one turn: the composer goes off until they clear. */
 export const BLOCKING_CODES = new Set(["QUOTA_EXCEEDED", "FEATURE_NOT_ENTITLED", "ENTITLEMENT_PROJECTION_STALE", "AI_POLICY_NOT_ACCEPTED"]);
 
-// tools the model calls to steer itself; the learner never sees them as steps
-const HIDDEN_TOOLS = new Set(["select_capability", "share_plan", "share_link"]);
-// a stream that drops before its turn ends is resumed this many times, waiting 1 s, 2 s, 4 s
-const RESUMES = 3;
-const RESUME_DELAY_MS = 1000;
-// why a stream was aborted: the learner pressed "Dừng", or the view stopped following (the turn runs on)
-const STOP = "stop";
 const LEAVE = "leave";
 
 type OnEvent = (event: AssistantEvent, seq?: number) => void;
@@ -72,12 +66,15 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
   const [turns, setTurns] = useState<TurnView[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const opening = useRef(0);
   const [blocked, setBlocked] = useState<TurnProblem | null>(null);
   // how full the model's window is, and the summary a compacted conversation keeps (shown as a divider)
   const [contextUsage, setContextUsage] = useState<AssistantContextUsage | null>(null);
   const [compaction, setCompaction] = useState<AssistantCompaction | null>(null);
   const abort = useRef<AbortController | null>(null);
   // the server's id of the turn this view follows, for "Dừng"
+  const stopRequested = useRef(false);
   const following = useRef<string | null>(null);
   const latest = useRef({ context, onDone, sessionId });
   useEffect(() => {
@@ -91,10 +88,11 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
     async (initial: TurnView, open: (signal: AbortSignal, onEvent: OnEvent) => Promise<void>): Promise<TurnView> => {
       const controller = new AbortController();
       abort.current = controller;
+      following.current = initial.turnId ?? null;
+      stopRequested.current = false;
       const viewKey = initial.key;
       // the turn is built here and copied into state, so `finally` reads its real phase without waiting for a render
       let current = initial;
-      let seq = -1;
       const patch = (fn: (turn: TurnView) => TurnView) => {
         current = fn(current);
         const snapshot = current;
@@ -104,29 +102,24 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
       setRunning(true);
       setBlocked(null);
 
-      const onEvent: OnEvent = (event, at) => {
-        if (at !== undefined) {
-          if (at <= seq) return;
-          seq = at;
-        }
+      const onEvent: OnEvent = (event) => {
+        if (controller.signal.aborted) return;
         switch (event.event) {
           case "session":
             setSessionId(event.data.sessionId);
             patch((turn) => ({ ...turn, turnId: event.data.turnId }));
             following.current = event.data.turnId;
+            if (stopRequested.current) void AssistantApi.cancelTurn(event.data.turnId).catch(() => undefined);
             return;
           case "plan":
             patch((turn) => ({ ...turn, plan: event.data.steps }));
             return;
           case "tool_start":
-            if (HIDDEN_TOOLS.has(event.data.name)) return;
-            patch((turn) => ({ ...turn, steps: [...turn.steps, { callId: event.data.callId, name: event.data.name, status: "run" }] }));
-            return;
           case "tool_result":
-            patch((turn) => ({
-              ...turn,
-              steps: turn.steps.map((step) => (step.callId === event.data.callId ? { ...step, status: event.data.ok ? "done" : "error" } : step)),
-            }));
+            patch((turn) => ({ ...turn, steps: applyStep(turn.steps, event) }));
+            return;
+          case "source_window":
+            patch((turn) => ({ ...turn, sourceWindow: event.data }));
             return;
           case "text_delta":
             patch((turn) => ({ ...turn, text: turn.text + event.data.delta }));
@@ -148,7 +141,7 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
             return;
           case "compacted":
             setCompaction(event.data);
-            setContextUsage({ tokens: event.data.contextTokens, limit: event.data.contextLimit });
+            setContextUsage({ tokens: event.data.contextTokens, limit: event.data.contextLimit, warnAt: event.data.warnAt, compactAt: event.data.compactAt });
             return;
           case "done":
             if (event.data.context) setContextUsage(event.data.context);
@@ -160,7 +153,7 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
               return;
             }
             if (BLOCKING_CODES.has(event.data.code)) setBlocked({ code: event.data.code, detail: event.data.detail });
-            patch((turn) => ({ ...turn, phase: "failed", problem: { code: event.data.code, detail: event.data.detail }, steps: failRunning(turn.steps) }));
+            patch((turn) => ({ ...turn, phase: "failed", problem: event.data, steps: failRunning(turn.steps) }));
             return;
           default:
             return;
@@ -168,21 +161,11 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
       };
 
       try {
-        try {
-          await open(controller.signal, onEvent);
-        } catch (error) {
-          // refused before the stream opened (policy, quota): not a turn to resume
-          if (controller.signal.aborted || !current.turnId) throw error;
-        }
-        // the stream closed before the turn ended (network, backgrounded app): resume after the last seq seen
-        for (let attempt = 0; current.phase === "streaming" && current.turnId && attempt < RESUMES; attempt++) {
-          await delay(RESUME_DELAY_MS * 2 ** attempt, controller.signal);
-          try {
-            await resumeAssistantTurn({ turnId: current.turnId, after: seq, signal: controller.signal, onEvent });
-          } catch (error) {
-            if (controller.signal.aborted) throw error;
-          }
-        }
+        await followStream({
+          signal: controller.signal, open, resume: resumeAssistantTurn, snapshot: AssistantApi.snapshot,
+          current: () => current, onEvent, reconnecting: setReconnecting,
+          reset: (snapshot) => patch(() => ({ ...initial, turnId: snapshot.turnId, text: snapshot.answer })),
+        });
       } catch (error) {
         if (controller.signal.aborted) {
           patch((turn) => ({ ...turn, phase: "stopped", steps: failRunning(turn.steps) }));
@@ -193,8 +176,11 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
           patch((turn) => ({ ...turn, phase: "failed", problem }));
         }
       } finally {
-        if (abort.current === controller) abort.current = null;
-        setRunning(false);
+        if (abort.current === controller) {
+          abort.current = null;
+          setReconnecting(false);
+          setRunning(false);
+        }
         // the stream can close for good without done or error: the turn is then failed, not left spinning
         if (current.phase === "streaming") patch((turn) => ({ ...turn, phase: "failed", problem: { code: "AGENT_EXECUTION_FAILED", detail: "" }, steps: failRunning(turn.steps) }));
         void queryClient.invalidateQueries({ queryKey: assistantKeys.usage });
@@ -210,59 +196,82 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
     async (message: string, mode?: TutorMode | null, attachments?: AssistantContextRef[], withPage = true) => {
       const text = message.trim();
       if (!text || abort.current) return undefined;
+      opening.current++;
       const idempotencyKey = newIdempotencyKey();
-      const pageContext = withPage ? latest.current.context?.() : undefined;
-      const initial: TurnView = { key: idempotencyKey, message: text, text: "", plan: [], steps: [], actions: [], lesson: null, links: [], phase: "streaming", problem: null, positionMs: pageContext?.positionMs };
-      // a failed turn is replaced by its retry, so the thread never shows the same question twice
-      setTurns((all) => [...all.filter((turn) => !(turn.phase === "failed" && turn.message === text)), initial]);
+      const page = latest.current.context?.();
+      const pageContext = withPage ? page : undefined;
+      const request = { message: text, placement, sessionId: latest.current.sessionId, context: pageContext,
+        scopeCourseId: page?.courseId,
+        scopeObjectId: placement === "lab_player" ? page?.lessonId : undefined,
+        // the server takes a tutor mode from the lesson player only
+        mode: placement === "lesson_player" ? mode ?? undefined : undefined, attachments, idempotencyKey };
+      const initial: TurnView = { request, key: idempotencyKey, message: text, text: "", plan: [], steps: [], actions: [], lesson: null, links: [], phase: "streaming", problem: null, positionMs: pageContext?.positionMs };
+      setTurns((all) => [...all, initial]);
       return follow(initial, (signal, onEvent) =>
-        streamAssistantTurn({
-          message: text,
-          placement,
-          sessionId: latest.current.sessionId,
-          context: pageContext,
-          mode: mode ?? undefined,
-          attachments,
-          idempotencyKey,
-          signal,
-          onEvent,
-        }),
+        streamAssistantTurn({ ...request, signal, onEvent }),
       );
     },
     [follow, placement],
   );
 
+  const retry = useCallback((failed: TurnView) => {
+    if (abort.current || !failed.request || !failed.turnId || !latest.current.sessionId ||
+        failed.request.placement !== placement || failed.phase !== "failed" ||
+        !failed.problem?.retryAllowed) return;
+    const key = newIdempotencyKey();
+    const request = { ...failed.request, idempotencyKey: key, sessionId: latest.current.sessionId, retryOfTurnId: failed.turnId };
+    opening.current++;
+    const initial: TurnView = { key, request, retryOfTurnId: failed.turnId, message: request.message, text: "", plan: [], steps: [], actions: [],
+      lesson: null, links: [], phase: "streaming", problem: null, positionMs: failed.positionMs };
+    setTurns((all) => [...all, initial]);
+    void follow(initial, (signal, onEvent) => streamAssistantTurn({ ...request, signal, onEvent }));
+  }, [follow, placement]);
+
   /** Stop the turn on the server, not only here: leaving the screen no longer stops it. */
   const stop = useCallback(() => {
+    stopRequested.current = true;
+    // Only a terminal event decides whether cancellation or completion won.
     if (following.current) void AssistantApi.cancelTurn(following.current).catch(() => undefined);
-    abort.current?.abort(STOP);
   }, []);
 
   /** Open an earlier conversation; new turns continue it, and a turn still running there is followed again. */
-  const openSession = useCallback(async (id: string) => {
+  const openSession = useCallback(async (id: string, courseId?: string, signal?: AbortSignal) => {
+    const generation = ++opening.current;
+    const { session, turns: past } = await AssistantApi.sessionTurns(id, { signal });
+    if (signal?.aborted || generation !== opening.current) return;
+    if (session.persona !== "learner" || (courseId && session.courseId !== courseId)) throw new Error("Wrong session scope");
+    if (placement === "lab_player" && session.scopeId !== latest.current.context?.().lessonId) {
+      throw new Error("Wrong lab scope");
+    }
     abort.current?.abort(LEAVE);
-    const { session, turns: past } = await AssistantApi.sessionTurns(id);
+    abort.current = null;
+    setRunning(false);
+    setReconnecting(false);
     const last = past.at(-1);
     const runningTurn = last?.status === "RUNNING" ? last : null;
     setSessionId(id);
     setBlocked(null);
-    // a failed turn retried with the same question is replaced by its retry
-    const shown = past.filter((turn, i) => turn !== runningTurn && !(turn.status === "FAILED" && past.slice(i + 1).some((later) => later.message === turn.message)));
+    const shown = past.filter((turn) => turn !== runningTurn);
     setTurns(shown.map(fromHistory));
-    setContextUsage(session.contextTokens !== null && session.contextLimit !== null ? { tokens: session.contextTokens, limit: session.contextLimit } : null);
+    setContextUsage(session.contextTokens !== null && session.contextLimit !== null ? { tokens: session.contextTokens, limit: session.contextLimit, warnAt: session.warnAt, compactAt: session.compactAt } : null);
     setCompaction(session.summary && session.summaryTurnId
       ? { summary: session.summary, compactedMessages: session.compactedMessages, summaryTurnId: session.summaryTurnId, contextTokens: session.contextTokens ?? 0, contextLimit: session.contextLimit ?? 0 }
       : null);
     if (runningTurn) {
-      const view: TurnView = { key: runningTurn.id, turnId: runningTurn.id, message: runningTurn.message, text: "", plan: [], steps: [], actions: [], lesson: null, links: [], phase: "streaming", problem: null };
+      const view: TurnView = { key: runningTurn.id, turnId: runningTurn.id, retryOfTurnId: runningTurn.retryOfTurnId, message: runningTurn.message, text: "", plan: [], steps: [], actions: [], lesson: null, links: [], phase: "streaming", problem: null };
       setTurns((all) => [...all, view]);
       // from the start of its log: the steps, text and cards so far are replayed, then it streams live
       void follow(view, (signal, onEvent) => resumeAssistantTurn({ turnId: runningTurn.id, after: -1, signal, onEvent }));
     }
-  }, [follow]);
+  }, [follow, placement]);
 
   const newSession = useCallback(() => {
     abort.current?.abort(LEAVE);
+    opening.current++;
+    abort.current = null;
+    setRunning(false);
+    setReconnecting(false);
+    setBlocked(null);
     setSessionId(null);
     setTurns([]);
     setContextUsage(null);
@@ -273,51 +282,21 @@ export function useAssistantTurn({ placement, context, onDone }: UseAssistantTur
   const compact = useCallback(async () => {
     const id = latest.current.sessionId;
     if (!id || abort.current) return;
+    const generation = opening.current;
     const result = await AssistantApi.compact(id);
+    if (generation !== opening.current || latest.current.sessionId !== id) return;
     setCompaction(result);
-    setContextUsage({ tokens: result.contextTokens, limit: result.contextLimit });
+    setContextUsage({ tokens: result.contextTokens, limit: result.contextLimit, warnAt: result.warnAt, compactAt: result.compactAt });
     void queryClient.invalidateQueries({ queryKey: assistantKeys.usage });
   }, [queryClient]);
 
   /** The blocking problem was cleared (policy accepted, plan refreshed): the composer comes back. */
   const clearBlocked = useCallback(() => setBlocked(null), []);
 
-  return { turns, sessionId, running, blocked, contextUsage, compaction, send, stop, openSession, newSession, compact, clearBlocked };
-}
-
-function delay(ms: number, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) return reject(signal.reason);
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }, { once: true });
-  });
+  const thread = useMemo(() => visibleTurns(turns), [turns]);
+  return { turns: thread, sessionId, running, reconnecting, blocked, contextUsage, compaction, send, retry, stop, openSession, newSession, compact, clearBlocked };
 }
 
 function fromHistory(turn: AssistantTurn): TurnView {
-  const plan = turn.events.find((event) => event.event === "plan");
-  const actions = turn.events.flatMap((event) => (event.event === "action_required" ? [event.data.pendingAction] : []));
-  const lessons = turn.events.flatMap((event) => (event.event === "lesson_suggestion" ? [event.data] : []));
-  return {
-    key: turn.id,
-    turnId: turn.id,
-    message: turn.message,
-    text: turn.answer ?? "",
-    plan: plan?.event === "plan" ? plan.data.steps : [],
-    steps: [],
-    actions,
-    lesson: lessons.at(-1) ?? null,
-    links: turn.events.reduce<AgentLink[]>((all, event) => (event.event === "link" ? withLink(all, event.data) : all), []),
-    phase: turn.status === "COMPLETED" ? "done" : "failed",
-    problem: turn.status === "COMPLETED" ? null : { code: "AGENT_EXECUTION_FAILED", detail: "" },
-  };
-}
-
-/** The same place offered twice in one answer is one card. */
-function withLink(links: AgentLink[], link: AgentLink): AgentLink[] {
-  const same = (a: AgentLink) => a.kind === link.kind && a.pathId === link.pathId && a.sessionId === link.sessionId
-    && a.courseId === link.courseId && a.lessonId === link.lessonId && a.seconds === link.seconds;
-  return links.some(same) ? links : [...links, link];
+  return historyView(turn);
 }

@@ -12,7 +12,7 @@ export function ChatComposer({ chat, pageName, bottomInset }: { chat: ChatContro
   return (
     <View className="px-3" style={{ paddingBottom: 12 + bottomInset }}>
       {notice ? <Text className="mb-2 font-sans-semibold text-xs text-warn-strong">{notice}</Text> : null}
-      {turn.contextUsage && pct >= NEAR_FULL && !composerOff ? (
+      {turn.contextUsage && turn.contextUsage.tokens >= Math.max(1, turn.contextUsage.limit) * (turn.contextUsage.warnAt ?? NEAR_FULL / 100) && !composerOff ? (
         <View className="mb-2 h-8 flex-row items-center gap-2 rounded-lg bg-warn-subtle pl-3 pr-1">
           <Text numberOfLines={1} className="flex-1 font-sans-semibold text-xs text-warn-strong">
             {t("agent.nearFull", { pct })}

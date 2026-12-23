@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Platform } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import MarkdownDisplay from "react-native-markdown-display";
 import { colors } from "@/shared/ui";
 
@@ -24,8 +24,8 @@ const STYLES = {
   fence: { backgroundColor: colors.canvas, borderColor: colors.line, borderWidth: 1, borderRadius: 8, padding: 10, fontFamily: MONO, fontSize: 13, marginVertical: 6 },
   hr: { backgroundColor: colors.line, height: 1, marginVertical: 8 },
   table: { borderColor: colors.line, borderWidth: 1, borderRadius: 6, marginVertical: 6 },
-  th: { padding: 6, fontFamily: "PlusJakartaSans_600SemiBold" },
-  td: { padding: 6 },
+  th: { flex: 0, width: 128, padding: 6, fontFamily: "PlusJakartaSans_600SemiBold" },
+  td: { flex: 0, width: 128, padding: 6 },
   tr: { borderColor: colors.line, borderBottomWidth: 1, flexDirection: "row" },
 } as const;
 
@@ -34,6 +34,13 @@ export const Markdown = memo(function Markdown({ text, onSeek }: { text: string;
   return (
     <MarkdownDisplay
       style={STYLES}
+      rules={{
+        table: (node, children) => (
+          <ScrollView horizontal key={node.key} nestedScrollEnabled>
+            <View style={STYLES.table}>{children}</View>
+          </ScrollView>
+        ),
+      }}
       onLinkPress={(url) => {
         if (url.startsWith("seek:")) {
           onSeek?.(Number(url.slice(5)));

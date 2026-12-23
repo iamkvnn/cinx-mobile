@@ -63,7 +63,7 @@ export function ChatView({ placement, context, pageName, onSeek, onOpenQnA, onCl
           </Text>
           {history ? null : (
             <Text numberOfLines={1} className={`font-sans text-xs ${turn.running ? "text-ok-strong" : "text-fg-subtle"}`}>
-              {turn.running ? t(`status.${variant}`) : t("agent.ready")}
+              {turn.reconnecting ? t("agent.reconnecting") : turn.running ? t(`status.${variant}`) : t("agent.ready")}
             </Text>
           )}
         </View>

@@ -12,6 +12,7 @@ import { FeaturedApi } from "@/shared/api/endpoints/featured-api";
 import { LearningPathApi } from "@/shared/api/endpoints/learning-api";
 import type { LearningPathDraftPayload } from "@/shared/types";
 import { Button, colors, EmptyState, ErrorState, ListSkeleton, Screen, Text } from "@/shared/ui";
+import type { FeaturedPathLesson } from "@/shared/types/featured";
 import { draftTypeOf, lessonsOfCourses, useFeaturedPaths, useInvalidatePaths, useOwnedCourses } from "./data";
 
 /**
@@ -49,7 +50,7 @@ function useStartDraft() {
     }
   }
 
-  const fromCourses = (title: string, description: string | null, courseIds: string[]) => startFrom(async () => ({ title, description, items: await lessonsOfCourses(queryClient, courseIds) }));
+  const fromCourses = (title: string, description: string | null, courseIds: string[], curated?: FeaturedPathLesson[]) => startFrom(async () => ({ title, description, items: await lessonsOfCourses(queryClient, courseIds, curated) }));
   return { busy, failed, startFrom, fromCourses };
 }
 
@@ -68,7 +69,7 @@ function AutoStart({ start, template, path }: { start: string; template?: string
         const featured = (await FeaturedApi.getFeaturedPath(template)).data;
         if (!featured) throw new Error("template not found");
         const courseIds = featured.courses.map((c) => c.id).filter((id): id is string => Boolean(id));
-        return { title: featured.name, description: featured.description ?? null, items: await lessonsOfCourses(queryClient, courseIds) };
+        return { title: featured.name, description: featured.description ?? null, items: await lessonsOfCourses(queryClient, courseIds, featured.items) };
       }
       const existing = (await LearningPathApi.getLearningPath(path!)).data;
       if (!existing) throw new Error("path not found");
@@ -143,7 +144,7 @@ function TemplatePicker() {
               disabled={busy}
               onPress={() => {
                 setPicked(item.id);
-                void fromCourses(item.name, item.description ?? null, item.courses.map((c) => c.id));
+                void fromCourses(item.name, item.description ?? null, item.courses.map((c) => c.id), item.items);
               }}
             />
           </View>

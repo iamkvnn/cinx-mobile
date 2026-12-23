@@ -13,7 +13,9 @@ export function AvatarEditor({ user }: { user: UserDto }) {
   const busy = state.phase !== "idle";
   const uri = state.preview ?? user.avatarUrl;
   const name = user.name?.trim() || user.email || "cinx";
-  const error = state.error === "denied" ? t("mEngage:avatar.denied") : state.error === "tooBig" ? t("mEngage:avatar.tooBig") : state.error === "failed" ? t("mEngage:avatar.failed") : null;
+  const error = state.error === "format"
+    ? t("profile:form.errors.photo")
+    : state.error ? t(`mEngage:avatar.${state.error}`) : null;
 
   return (
     <View className="items-center gap-2">

@@ -2,6 +2,8 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FlatList, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import { selectUserId, useAuthStore } from "@/features/auth";
+import { AssistantApi } from "@/shared/api/endpoints/assistant-api";
 import { toApiError } from "@/shared/api/errors";
 import type { AssistantPageContext, AssistantPlacement, TutorMode } from "@/shared/types";
 import { quickAsksFor, variantFor, type QuickAsk } from "./asks";
@@ -10,6 +12,9 @@ import { BLOCKING_CODES, useAssistantTurn, type TurnView } from "./useAssistantT
 
 // the strip offers "Tóm gọn" from here; the server compacts by itself at 85%
 export const NEAR_FULL = 75;
+
+// Only the selection survives navigating away. Conversation contents stay on the server.
+const lastSessions = new Map<string, string>();
 
 interface Options {
   placement: AssistantPlacement;
@@ -34,7 +39,12 @@ export function useChatController({ placement, context, onNavigate, openSessionI
   const acceptPolicy = useAcceptAiPolicy();
   const usage = useAssistantUsage();
   const [history, setHistory] = useState(false);
-  const sessions = useAssistantSessions(history, variant === "tutor" ? placement : undefined);
+  const userId = useAuthStore(selectUserId);
+  const courseId = placement === "lesson_player" ? context?.().courseId : undefined;
+  const scopeId = placement === "lab_player" ? context?.().lessonId : undefined;
+  const scope = JSON.stringify([userId, placement, courseId, scopeId]);
+  const restore = useRef<AbortController | null>(null);
+  const sessions = useAssistantSessions(history, placement, courseId, scopeId);
   const [input, setInput] = useState(initialQuestion ?? "");
   const [mode, setMode] = useState<TutorMode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -42,7 +52,6 @@ export function useChatController({ placement, context, onNavigate, openSessionI
   const [policyFailed, setPolicyFailed] = useState(false);
   const listRef = useRef<FlatList<TurnView>>(null);
   const stickRef = useRef(true);
-  const seenRef = useRef("");
 
   const last = turn.turns[turn.turns.length - 1];
   const policyAccepted = policy.data?.accepted ?? capabilities.data?.policyAccepted;
@@ -56,14 +65,6 @@ export function useChatController({ placement, context, onNavigate, openSessionI
   const pct = turn.contextUsage ? Math.round((turn.contextUsage.tokens / Math.max(1, turn.contextUsage.limit)) * 100) : 0;
   const placeholder = quota ? t("placeholder.quota") : composerOff ? t("placeholder.off") : variant === "tutor" ? t("placeholder.tutor") : t("agent.placeholder");
   const empty = turn.turns.length === 0 && !blockedCode && !quota;
-
-  // a failed question goes back into the composer, so Thử lại or an edit can resend it
-  useEffect(() => {
-    if (last?.phase === "failed" && last.key !== seenRef.current) {
-      seenRef.current = last.key;
-      setInput((current) => current || last.message);
-    }
-  }, [last]);
 
   const go = useCallback(
     (href: string | { pathname: string; params?: Record<string, string> }) => {
@@ -97,6 +98,8 @@ export function useChatController({ placement, context, onNavigate, openSessionI
   }
 
   function startNew() {
+    restore.current?.abort();
+    lastSessions.delete(scope);
     setHistory(false);
     setMode(null);
     turn.newSession();
@@ -105,18 +108,48 @@ export function useChatController({ placement, context, onNavigate, openSessionI
   async function pick(id: string) {
     setHistory(false);
     try {
-      await turn.openSession(id);
+      restore.current?.abort();
+      await turn.openSession(id, courseId);
     } catch {
       setNotice(tm("history.openFailed"));
     }
   }
 
-  const { openSession } = turn;
+  const { openSession, newSession, sessionId, running } = turn;
+  const activeScope = useRef(scope);
   useEffect(() => {
-    if (openSessionId) void openSession(openSessionId).catch(() => setNotice(tm("history.openFailed")));
-    // once per conversation id
+    if (scope !== activeScope.current) {
+      newSession();
+      activeScope.current = scope;
+    }
+    const controller = new AbortController();
+    restore.current = controller;
+    const { signal } = controller;
+    const resume = async () => {
+      if (openSessionId) return openSession(openSessionId, courseId, signal);
+      if (initialQuestion) return;
+      const saved = lastSessions.get(scope);
+      if (saved) {
+        try {
+          return await openSession(saved, courseId, signal);
+        } catch (error) {
+          if (signal.aborted || toApiError(error)?.status !== 404) throw error;
+          lastSessions.delete(scope);
+        }
+      }
+      const { items } = await AssistantApi.sessions({ placement, courseId, scopeId, limit: 1, signal });
+      if (!signal.aborted && items[0]) await openSession(items[0].id, courseId, signal);
+    };
+    void resume().catch(() => { if (!signal.aborted) setNotice(tm("history.openFailed")); });
+    return () => controller.abort();
+  }, [scope, placement, courseId, scopeId, openSessionId, initialQuestion, newSession, openSession, tm]);
+
+  useEffect(() => {
+    if (running) restore.current?.abort();
+    if (sessionId) lastSessions.set(scope, sessionId);
+    // Only record actual selection changes, never copy the old id across scopes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openSessionId, openSession]);
+  }, [sessionId, running]);
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;

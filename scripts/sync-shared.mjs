@@ -11,6 +11,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const web = resolve(root, process.env.CINX_WEB_DIR ?? "../cinx-web", "src/shared");
 const out = resolve(root, "src/shared");
 const check = process.argv.includes("--check");
+// Keep a CozX-only rollout independent from unrelated web changes.
+const assistantOnly = process.argv.includes("--assistant");
+const assistantFiles = new Set(["api/assistant-stream.ts", "api/sse.ts", "types/assistant.ts", "api/errors.ts", "api/endpoints/assistant-api.ts",
+  "i18n/en/assistant.json", "i18n/vi/assistant.json"]);
 
 const HEADER = "// Copied from cinx-web by scripts/sync-shared.mjs. Edit it there, then run `pnpm sync:shared`.\n";
 
@@ -36,6 +40,7 @@ function walk(dir, base = dir) {
 
 const sources = [
   ...walk(join(web, "api")).map((f) => `api/${f}`),
+  "lib/upload-policy.ts",
   ...walk(join(web, "types")).map((f) => `types/${f}`),
   ...walk(join(web, "i18n/vi")).map((f) => `i18n/vi/${f}`),
   ...walk(join(web, "i18n/en")).map((f) => `i18n/en/${f}`),
@@ -46,11 +51,12 @@ const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath
 const drift = [];
 
 for (const file of sources) {
-  const body = readFileSync(join(web, file), "utf8");
+  if (assistantOnly && !assistantFiles.has(file)) continue;
+  const body = readFileSync(join(web, file), "utf8").replaceAll("\r\n", "\n");
   const wanted = file.endsWith(".json") ? body : HEADER + body.replace(DROP_LINE, "");
   const target = join(out, file);
   const current = existsSync(target) ? readFileSync(target, "utf8") : undefined;
-  if (current === wanted) continue;
+  if (current?.replaceAll("\r\n", "\n") === wanted) continue;
   drift.push(file);
   if (!check) {
     mkdirSync(dirname(target), { recursive: true });
@@ -59,7 +65,7 @@ for (const file of sources) {
 }
 
 // a file dropped from cinx-web leaves no orphan here
-for (const file of previous.filter((f) => !sources.includes(f))) {
+for (const file of previous.filter((f) => !assistantOnly && !sources.includes(f))) {
   drift.push(`${file} (removed in cinx-web)`);
   if (!check) rmSync(join(out, file), { force: true });
 }
@@ -69,8 +75,8 @@ if (check) {
     console.error(`out of date (${drift.length}):\n  ${drift.join("\n  ")}\nrun \`pnpm sync:shared\``);
     process.exit(1);
   }
-  console.log(`${sources.length} shared files match cinx-web`);
+  console.log(`${assistantOnly ? assistantFiles.size : sources.length} shared files match cinx-web`);
 } else {
-  writeFileSync(manifestPath, JSON.stringify(sources, null, 2) + "\n");
-  console.log(`synced ${sources.length} files, ${drift.length} changed`);
+  if (!assistantOnly) writeFileSync(manifestPath, JSON.stringify(sources, null, 2) + "\n");
+  console.log(`synced ${assistantOnly ? assistantFiles.size : sources.length} files, ${drift.length} changed`);
 }
