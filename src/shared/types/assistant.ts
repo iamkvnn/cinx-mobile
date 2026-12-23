@@ -80,6 +80,12 @@ export interface MaterialSource {
   locator: string | null;
 }
 
+export interface MaterialPassage {
+  id: string;
+  segment: number;
+  text: string;
+}
+
 export interface CourseMaterial {
   id: string;
   courseId: string;

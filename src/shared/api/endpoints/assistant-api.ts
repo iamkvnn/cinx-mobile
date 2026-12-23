@@ -6,7 +6,7 @@ import { ApiError, type ProblemDetail } from "@/shared/api/errors";
 import { getAccessToken, renewAfterUnauthorized } from "@/shared/api/http";
 import { readEventStream } from "@/shared/api/sse";
 import { env } from "@/shared/config/env";
-import type {
+import type { MaterialPassage,
   ActionRevision,
   AnswerReport,
   AnswerReportReason,
@@ -250,6 +250,10 @@ export const AssistantApi = {
   },
   turn(turnId: string, options?: { signal?: AbortSignal }): Promise<AssistantTurnStatus> {
     return apiClient.get(`${BASE}/turns/${turnId}`, { signal: options?.signal });
+  },
+  /** The text of the material excerpts a turn read; the stream carries only where they are from. */
+  getTurnMaterials(turnId: string, options?: { signal?: AbortSignal }): Promise<{ passages: MaterialPassage[] }> {
+    return apiClient.get(`${BASE}/turns/${encodeURIComponent(turnId)}/materials`, { signal: options?.signal });
   },
   /** Stop a running turn on the server; leaving the page no longer does. 409 TURN_FINISHED once it ended. */
   cancelTurn(turnId: string): Promise<void> {

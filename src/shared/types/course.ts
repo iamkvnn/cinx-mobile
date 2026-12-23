@@ -225,6 +225,8 @@ export interface UpdateQuizQuestionRequest {
   options?: UpdateQuizOptionRequest[];
   /** ESSAY only, at most 4000 characters, instructor-only */
   referenceAnswer?: string | null;
+  /** at most 2000 characters; the update replaces it, so leaving it out erases it */
+  explanation?: string | null;
 }
 
 export interface QuizOptionResponse {
@@ -244,6 +246,7 @@ export interface QuizQuestionResponse {
   options?: QuizOptionResponse[];
   /** ESSAY only; carried by the instructor reads, never by the learner's */
   referenceAnswer?: string | null;
+  explanation?: string | null;
 }
 
 export interface AttachmentDto {
@@ -381,6 +384,8 @@ export interface CreateQuizQuestionRequest {
   options?: CreateQuizOptionRequest[];
   /** ESSAY only, at most 4000 characters */
   referenceAnswer?: string | null;
+  /** at most 2000 characters */
+  explanation?: string | null;
 }
 
 export interface SyncQuizRequest {

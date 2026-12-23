@@ -10,11 +10,11 @@ The learner's mobile app: a client of the cinx gateway, like cinx-web. Expo SDK 
 |---|---|
 | `src/app/` | Routes only (Expo Router), each a one-line re-export of a screen in `src/features/`. Signed-in routes live in `(app)/`, the tabs in `(app)/(tabs)/`. Typed routes are off |
 | `src/shared/ui/index.tsx` | The primitives: Screen, Button, Card, Sheet, states, `colors` for icon props; `Chip` and `Notice` in `chip.tsx`/`notice.tsx` beside it |
-| `src/shared/i18n/index.ts`, `src/shared/i18n/mobile/` | Written here: i18next setup, and the app-only namespaces (`mApp`, `mLearn`, `mEngage`, `mShop`, `mAssistant`, `mCampus`) |
+| `src/shared/i18n/index.ts`, `src/shared/i18n/mobile/` | Written here: i18next setup, and the app-only namespaces (`mApp`, `mLearn`, `mEngage`, `mShop`, `mAssistant`, `mCampus`, `mAuth`) |
 | `src/features/<name>/` | One folder per journey: screens, components, hooks |
 | `src/shared/api`, `src/shared/types`, `src/shared/i18n/{vi,en}` | **Copied from cinx-web.** Never edited here: change cinx-web, then `pnpm sync:shared` |
 | `src/shared/api/idempotency.ts`, `src/shared/config/env.ts` | Written for React Native; the sync script leaves them alone |
-| `src/shared/query/` | `keys.ts`: query-key factories and `invalidatePathChange`; `course-queries.ts`: the shared course progress and last-activity queries |
+| `src/shared/query/` | `keys.ts`: query-key factories (`invalidatePathChange` is in `src/features/paths/data.ts`); `course-queries.ts`: the shared course progress and last-activity queries |
 | `src/shared/lesson-kinds.ts` | Written here: a lesson kind's icon (`LESSON_KIND_ICON`) and `lessonMinutes`; no screen keeps its own map |
 | `src/features/cart/format.ts` | The one `formatVnd` / `formatNumber` (engine-independent); the date locale comes from `localeOf()` in `src/shared/i18n/index.ts` |
 | `src/styles/tokens.css` | Generated from cinx-web's `globals.css` by `pnpm sync:tokens` |
