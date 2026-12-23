@@ -9,6 +9,8 @@ import type { AgentLink, AnswerReportReason, LessonSuggestion, PendingActionStat
 import { Button, colors, Text } from "@/shared/ui";
 import { applyAgentChanges } from "./changes";
 import { clock, linkTimestamps, splitCheckQuestion } from "./lib";
+import { withoutCardUrls } from "@/shared/api/assistant-stream";
+import { CourseImage } from "../catalog/CourseImage";
 import { Markdown } from "./Markdown";
 import { assistantKeys, usePendingAction, usePendingActionStatus } from "./queries";
 import type { PanelVariant } from "./asks";
@@ -37,6 +39,9 @@ export function AssistantAnswer({ turn, variant, sessionId, onSeek, go }: Assist
   const lastDone = [...turn.steps].reverse().find((step) => step.status === "done");
   const { body, check } = variant === "tutor" && turn.phase === "done" ? splitCheckQuestion(turn.text) : { body: turn.text, check: null };
   const folded = turn.plan.length > 0 || turn.steps.length > 0;
+  // the draft card already opens the workspace: one card for one draft
+  const hasDraft = turn.actions.some((action) => action.type.startsWith("learning_path."));
+  const links = hasDraft ? turn.links.filter((link) => link.kind !== "workspace") : turn.links;
   const seek = variant === "tutor" ? linkTimestamps : (text: string) => text;
 
   return (
@@ -74,7 +79,7 @@ export function AssistantAnswer({ turn, variant, sessionId, onSeek, go }: Assist
         </View>
       ) : null}
 
-      {body ? <Markdown text={seek(body)} onSeek={onSeek} /> : null}
+      {body ? <Markdown text={seek(withoutCardUrls(body, turn.links))} onSeek={onSeek} /> : null}
       {turn.phase === "stopped" ? <Text className="font-sans-semibold text-xs text-fg-subtle">{t("stopped")}</Text> : null}
       {check ? (
         <View className="rounded-xl bg-pop-subtle px-3 py-2">
@@ -82,7 +87,7 @@ export function AssistantAnswer({ turn, variant, sessionId, onSeek, go }: Assist
         </View>
       ) : null}
       {turn.lesson ? <NextLessonCard lesson={turn.lesson} go={go} /> : null}
-      {turn.links.length ? <AgentLinks links={turn.links} go={go} /> : null}
+      {links.length ? <AgentLinks links={links} go={go} /> : null}
       {turn.phase === "done" && turn.text ? (
         <View className="flex-row flex-wrap items-center gap-x-4">
           <CopyAnswer text={turn.text} />
@@ -162,9 +167,29 @@ function NextLessonCard({ lesson, go }: { lesson: LessonSuggestion; go: Go }) {
   );
 }
 
-const LINK_ICON: Record<AgentLink["kind"], LucideIcon> = { path: Route, workspace: PencilRuler, lesson: CirclePlay };
+const LINK_ICON: Record<Exclude<AgentLink["kind"], "course">, LucideIcon> = { path: Route, workspace: PencilRuler, lesson: CirclePlay };
 
 /** The places the agent offers to open, as cards; the agent never moves the screen itself. */
+function CourseLink({ link, go }: { link: AgentLink; go: Go }) {
+  const { t, i18n } = useTranslation("assistant");
+  const facts = [
+    link.rating != null && link.rating > 0 && `★ ${Number(link.rating).toFixed(1)}`,
+    link.durationMin != null && link.durationMin > 0 && t("link.courseDuration", { minutes: link.durationMin }),
+    link.enrolled ? t("link.courseEnrolled") : link.price != null && Number(link.price).toLocaleString(i18n.language, { style: "currency", currency: "VND" }),
+  ].filter(Boolean).join(" · ");
+  return (
+    <Pressable accessibilityRole="link" className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-2.5 active:bg-soft"
+      onPress={() => go(`/${link.enrolled ? "learn" : "courses"}/${encodeURIComponent(link.courseId ?? "")}`)}>
+      <CourseImage uri={link.thumbnail} className="h-16 w-20" rounded="rounded-lg" />
+      <View className="flex-1 gap-1">
+        <Text numberOfLines={2} className="font-sans-bold text-sm">{link.title}</Text>
+        {facts ? <Text className="text-xs text-fg-muted">{facts}</Text> : null}
+        <Text className="font-sans-bold text-xs text-brand">{t(link.enrolled ? "link.resumeCourse" : "link.viewCourse")} →</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function AgentLinks({ links, go }: { links: AgentLink[]; go: Go }) {
   const { t } = useTranslation("assistant");
   const target = (link: AgentLink) => {
@@ -176,7 +201,9 @@ function AgentLinks({ links, go }: { links: AgentLink[]; go: Go }) {
     link.kind === "lesson" ? (link.seconds ? t("link.studyAt", { time: clock(link.seconds * 1000) }) : t("agent.study")) : t(link.kind === "path" ? "link.openPath" : "link.openDraft");
   return (
     <View className="gap-1.5">
-      {links.map((link, i) => (
+      {links.map((link, i) => link.kind === "course" ? (
+        <CourseLink key={link.courseId} link={link} go={go} />
+      ) : (
         <LinkCard key={i} icon={LINK_ICON[link.kind]} title={link.title} subtitle={link.subtitle} action={action(link)} onPress={() => go(target(link))} />
       ))}
     </View>
@@ -200,15 +227,21 @@ function useDecision(action: ProposedAction, onSaved: () => void) {
   const { data: status, isPending } = usePendingActionStatus(action.id);
   const [local, setLocal] = useState<CardState | null>(null);
   const settled = fromStatus(status, isPending);
+  const [version, setVersion] = useState(action.version);
 
   async function decide(save: boolean) {
     setLocal("busy");
     try {
-      const done = save ? await AssistantApi.approve(action.id, action.version) : await AssistantApi.reject(action.id, action.version);
+      const done = save ? await AssistantApi.approve(action.id, version) : await AssistantApi.reject(action.id, version);
       queryClient.setQueryData(key, done);
+      if (done.status === "PENDING") {
+        setVersion(done.version);
+        setLocal("failed");
+        return;
+      }
       applyAgentChanges(queryClient, done.changed ?? []);
       setLocal(!save ? "dismissed" : done.status === "EXECUTED" ? "saved" : "closed");
-      if (save) onSaved();
+      if (save && done.status === "EXECUTED") onSaved();
     } catch {
       setLocal("failed");
       // decided elsewhere meanwhile (409): show what it became instead of offering the buttons again
@@ -330,22 +363,24 @@ function PlanSide({ label, side, muted }: { label: string; side: StudyPlanSide; 
 function ProposedCard({ action, sessionId, go }: { action: ProposedAction; sessionId: string | null; go: Go }) {
   const { t } = useTranslation("assistant");
   const title = typeof action.preview.title === "string" ? action.preview.title : t("proposal.untitled");
-  // proposed as an outline, the draft fills after the card was sent: read it as it is now
-  const building = Array.isArray(action.preview.outline);
-  const preview = usePendingAction(action.id, building).data?.preview ?? action.preview;
+  // the card is older than the draft: it fills, is saved or is dropped after this turn
+  const now = usePendingAction(action.id).data;
+  const preview = now?.preview ?? action.preview;
+  const saved = now?.status === "EXECUTED" && typeof now.result?.learningPathId === "string" ? now.result.learningPathId : null;
+  const gone = now?.status === "REJECTED" || now?.status === "EXPIRED";
   const lessons = typeof preview.lessonCount === "number" ? preview.lessonCount : null;
   const phases = Array.isArray(preview.outline) ? preview.outline.length : null;
   return (
-    <ProposalShell icon={Route} kicker={t("proposal.kicker")}>
+    <ProposalShell icon={Route} kicker={t(saved ? "proposal.saved" : gone ? "proposal.gone" : "proposal.kicker")}>
       <Text className="font-sans-extrabold text-sm leading-snug">{title}</Text>
       {phases !== null ? (
         <Text className="font-sans-semibold text-xs text-fg-muted">{t("proposal.building", { count: phases })}</Text>
       ) : lessons !== null ? (
         <Text className="font-sans-semibold text-xs text-fg-muted">{t("proposal.lessons", { count: lessons })}</Text>
       ) : null}
-      {sessionId ? (
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => go(`/paths/draft/${encodeURIComponent(sessionId)}`)} className="min-h-9 self-start justify-center">
-          <Text className="font-sans-extrabold text-[13px] text-brand">{t("proposal.open")}</Text>
+      {saved || (sessionId && !gone) ? (
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => go(saved ? `/paths/${encodeURIComponent(saved)}` : `/paths/draft/${encodeURIComponent(sessionId ?? "")}`)} className="min-h-9 self-start justify-center">
+          <Text className="font-sans-extrabold text-[13px] text-brand">{t(saved ? "link.openPath" : "proposal.open")}</Text>
         </Pressable>
       ) : null}
     </ProposalShell>

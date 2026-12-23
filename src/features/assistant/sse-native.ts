@@ -1,3 +1,4 @@
+import { readFrame } from "@/shared/api/assistant-stream";
 import { fetch } from "expo/fetch";
 import { freshAccessToken } from "@/features/auth";
 import { ApiError, type ProblemDetail } from "@/shared/api/errors";
@@ -21,6 +22,9 @@ export async function streamAssistantTurn(params: {
   mode?: TutorMode;
   attachments?: AssistantContextRef[];
   idempotencyKey: string;
+  retryOfTurnId?: string;
+  scopeObjectId?: string;
+  scopeCourseId?: string;
   signal?: AbortSignal;
   onEvent: OnEvent;
 }) {
@@ -38,7 +42,11 @@ export async function streamAssistantTurn(params: {
       message: params.message,
       placement: params.placement,
       sessionId: params.sessionId ?? null,
-      context: params.context ?? {},
+      context: { ...params.context, platform: "mobile" },
+      clientRequestId: params.idempotencyKey,
+      retryOfTurnId: params.retryOfTurnId,
+      scopeObjectId: params.scopeObjectId,
+      scopeCourseId: params.scopeCourseId,
       ...(params.mode ? { mode: params.mode } : {}),
       ...(params.attachments?.length ? { attachments: params.attachments } : {}),
     }),
@@ -53,14 +61,19 @@ export async function resumeAssistantTurn(params: { turnId: string; after: numbe
     signal: params.signal,
     headers: { Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
-  await readTurn(res, params.onEvent);
+  await readTurn(res, params.onEvent, params.turnId);
 }
 
-async function readTurn(res: Awaited<ReturnType<typeof fetch>>, onEvent: OnEvent) {
+async function readTurn(res: Awaited<ReturnType<typeof fetch>>, onEvent: OnEvent, expected?: string) {
   if (!res.ok || !res.body) {
     const body = (await res.json().catch(() => ({}))) as ProblemDetail;
     throw new ApiError(res.status, body);
   }
   const stream = res.body as unknown as ReadableStream<Uint8Array>;
-  await readEventStream(stream, (event, data, id) => onEvent({ event, data } as AssistantEvent, id === undefined ? undefined : Number(id)));
+  await readEventStream(stream, (event, data, id) => {
+    const frame = readFrame(event, data, id);
+    expected ??= frame.turnId;
+    if (frame.turnId !== expected) throw new Error("Unexpected assistant turn");
+    onEvent(frame.event, frame.seq);
+  });
 }

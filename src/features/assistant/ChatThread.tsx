@@ -12,7 +12,8 @@ import type { ChatController } from "./use-chat-controller";
 /** The questions and streamed answers, the compaction note on top, and the refusals (failed, credits, plan, stale) at the foot. */
 export function ChatThread({ chat, onSeek, onOpenQnA }: { chat: ChatController; onSeek?: (seconds: number) => void; onOpenQnA?: () => void }) {
   const { t } = useTranslation("assistant");
-  const { variant, turn, usage, listRef, blockedCode, quota, failed, go, send, onScroll, stickRef, compaction } = chat;
+  const { variant, turn, usage, listRef, blockedCode, quota, failed, go, onScroll, stickRef, compaction } = chat;
+  const canRetry = Boolean(failed?.request && failed.turnId && failed.problem?.retryAllowed);
   const [summaryOpen, setSummaryOpen] = useState(false);
   return (
     <FlatList
@@ -43,12 +44,13 @@ export function ChatThread({ chat, onSeek, onOpenQnA }: { chat: ChatController; 
           <View className="max-w-[85%] self-end rounded-2xl rounded-br-sm bg-soft px-3.5 py-2">
             <Text className="font-sans text-sm">{item.message}</Text>
           </View>
-          {item.phase !== "failed" || item.text ? (
+          {item.phase !== "failed" || item.text || item.steps.length || item.actions.length || item.links.length || item.lesson ? (
             <>
               <AssistantAnswer turn={item} variant={variant} sessionId={turn.sessionId} onSeek={onSeek} go={go} />
-              {item.phase === "done" ? (
+              {item.sourceWindow?.truncated && <Text className="font-sans text-xs text-fg-subtle">{t("agent.partialTranscript", { first: item.sourceWindow.first, last: item.sourceWindow.last })}</Text>}
+              {item.phase === "done" && !chat.input.trim() ? (
                 <View className="-mt-1 flex-row gap-0.5">
-                  <Pressable accessibilityRole="button" accessibilityLabel={t("retry")} onPress={() => send(item.message)} className="size-9 items-center justify-center rounded-md active:bg-soft">
+                  <Pressable accessibilityRole="button" accessibilityLabel={t("agent.editAsNew")} onPress={() => chat.setInput(item.message)} className="size-9 items-center justify-center rounded-md active:bg-soft">
                     <RotateCcw size={16} color={colors.fgSubtle} />
                   </Pressable>
                 </View>
@@ -64,9 +66,12 @@ export function ChatThread({ chat, onSeek, onOpenQnA }: { chat: ChatController; 
               variant="card"
               tone="bad"
               icon={TriangleAlert}
-              title={t(`errors.failed.${variant}`)}
-              text={t(`errors.failed.text.${variant}`)}
-              action={<Button variant="secondary" size="sm" icon={RotateCcw} label={t("retry")} onPress={() => send(failed.message)} className="self-start" />}
+              title={failed.problem?.code === "CREDITS_RESERVED" ? t("agent.creditsReserved") : t(`errors.failed.${variant}`)}
+              text={t(["VALIDATION_FAILED", "MODE_NOT_ALLOWED"].includes(failed.problem?.code ?? "") ? "errors.failed.rejected" : `errors.failed.text.${variant}`)}
+              action={!chat.input.trim() ? <Button variant="secondary" size="sm" icon={RotateCcw}
+                label={t(canRetry ? "agent.retryCost" : "agent.editAsNew")}
+                onPress={() => canRetry ? turn.retry(failed) : chat.setInput(failed.message)}
+                className="self-start" /> : undefined}
             />
           ) : null}
           {quota ? (

@@ -1,4 +1,5 @@
 import * as DocumentPicker from "expo-document-picker";
+import { LEARNER_ASSIGNMENT_ATTACHMENT_TYPES } from "@/shared/lib/upload-policy";
 import * as WebBrowser from "expo-web-browser";
 import { Clock, ExternalLink, FileText, RefreshCw, TriangleAlert, UploadCloud, X } from "lucide-react-native";
 import { useRef, useState } from "react";
@@ -17,8 +18,7 @@ interface Props {
   onSubmitted: () => void;
 }
 
-// the server takes these five types, so the web's PDF-or-image filter and 10 MB limit carry over
-const TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
+const TYPES: string[] = [...LEARNER_ASSIGNMENT_ATTACHMENT_TYPES];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const size = (bytes?: number) => (!bytes ? "" : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
@@ -48,7 +48,7 @@ async function upload(file: Picked, onProgress: (percent: number) => void): Prom
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
     };
-    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(file.name)));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(file.name)));
     xhr.onerror = () => reject(new Error(file.name));
     xhr.send(blob);
   });
@@ -77,7 +77,7 @@ export function AssignmentLesson({ lessonId, assignment, submission, onSubmitted
     const next = res.assets.map((a) => ({ uri: a.uri, name: a.name, type: a.mimeType ?? "", size: a.size ?? 0 }));
     const allowed = next.filter((f) => TYPES.includes(f.type));
     const fits = allowed.filter((f) => f.size <= MAX_BYTES);
-    setMessage(allowed.length !== next.length ? t("assignment.onlyPdfImages") : fits.length !== allowed.length ? t("assignment.tooBig") : undefined);
+    setMessage(allowed.length !== next.length ? t("assignment.unsupportedType") : fits.length !== allowed.length ? t("assignment.tooBig") : undefined);
     setFiles((current) => [...current, ...fits.filter((f) => !current.some((c) => c.uri === f.uri))]);
   }
 

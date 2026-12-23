@@ -8,6 +8,14 @@ export interface FeaturedPathCourse {
   thumbnailUrl?: string | null;
 }
 
+/** An explicitly curated lesson in a featured path, in learner-facing order. */
+export interface FeaturedPathLesson {
+  courseId: string;
+  lessonId: string;
+  orderIndex: number;
+  phase?: string | null;
+}
+
 export interface FeaturedPath {
   id: string;
   name: string;
@@ -20,6 +28,7 @@ export interface FeaturedPath {
   courses: FeaturedPathCourse[];
   description?: string | null;
   outcomes?: string[];
+  items?: FeaturedPathLesson[];
 }
 
 /** GET /api/v1/learning/featured-paths/{id}: the public path page (`/paths/:id`). */
@@ -31,6 +40,7 @@ export interface FeaturedPathDetail {
   hoursPerWeek: number;
   description?: string | null;
   outcomes: string[];
+  items?: FeaturedPathLesson[];
   /** Published courses only, in path order. */
   courses: CourseResponse[];
 }

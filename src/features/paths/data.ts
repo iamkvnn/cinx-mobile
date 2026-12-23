@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { FeaturedPathLesson } from "@/shared/types/featured";
 import type { TFunction } from "i18next";
 import { AssistantApi } from "@/shared/api/endpoints/assistant-api";
 import { CourseApi } from "@/shared/api/endpoints/course-api";
@@ -160,10 +161,17 @@ export function useCourseInfo(courseIds: string[]) {
   });
 }
 
-/** The lessons of each course, flattened: a template or a picked course added as a whole. */
-export async function lessonsOfCourses(queryClient: ReturnType<typeof useQueryClient>, courseIds: string[]) {
+/** Keep the curated order and phases when supplied. Older templates include every lesson. */
+export async function lessonsOfCourses(queryClient: QueryClient, courseIds: string[], curated?: FeaturedPathLesson[]) {
   const lists = await Promise.all(courseIds.map((id) => queryClient.fetchQuery(curriculumQuery(id))));
-  return courseIds.flatMap((courseId, i) => lists[i].map((l) => ({ courseId, lessonId: l.lessonId })));
+  if (!curated?.length) {
+    return courseIds.flatMap((courseId, i) => lists[i].map((l) => ({ courseId, lessonId: l.lessonId })));
+  }
+  const available = new Map(courseIds.map((id, i) => [id, new Set(lists[i].map((l) => l.lessonId))]));
+  return [...curated]
+    .sort((a, b) => a.orderIndex - b.orderIndex)
+    .filter(({ courseId, lessonId }) => available.get(courseId)?.has(lessonId))
+    .map(({ courseId, lessonId, phase }) => ({ courseId, lessonId, phase }));
 }
 
 // ----------------------------------------------------------------- stages of a path

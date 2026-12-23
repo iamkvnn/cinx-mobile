@@ -5,14 +5,15 @@ import { currentProfileKey } from "@/features/auth";
 import { PresignedUrlApi, UserApi } from "@/shared/api/endpoints/user-api";
 import type { UserDto } from "@/shared/types";
 import { haptic } from "@/shared/ui";
+import { PROFILE_AVATAR_TYPES } from "@/shared/lib/upload-policy";
 import { rootKeys } from "@/shared/query/keys";
 
-/** The web's limit (cinx-web use-profile-editor): JPG or PNG, 1 MB. */
+/** The web's limit (cinx-web use-profile-editor): JPG, PNG or WebP, 1 MB. */
 const MAX_BYTES = 1024 * 1024;
 // the picker cannot resize, so a strong JPEG quality setting keeps a square crop under the limit
 const QUALITY = 0.3;
 
-export type AvatarState = { phase: "idle" | "uploading" | "saving"; progress: number; preview: string | null; error: "denied" | "failed" | "tooBig" | null };
+export type AvatarState = { phase: "idle" | "uploading" | "saving"; progress: number; preview: string | null; error: "denied" | "failed" | "tooBig" | "format" | null };
 
 /** PUTs the file to the signed URL with progress (fetch cannot report upload progress). */
 function put(url: string, body: Blob, contentType: string, onProgress: (ratio: number) => void) {
@@ -52,9 +53,13 @@ export function useAvatarUpload(user: UserDto) {
     setState({ phase: "uploading", progress: 0, preview: asset.uri, error: null });
     try {
       const blob = await (await fetch(asset.uri)).blob();
-      const contentType = blob.type === "image/png" || asset.mimeType === "image/png" ? "image/png" : "image/jpeg";
       if (blob.size > MAX_BYTES) return fail("tooBig");
-      const signed = (await PresignedUrlApi.getPresignedUrl({ fileName: asset.fileName ?? `avatar.${contentType === "image/png" ? "png" : "jpg"}`, contentType })).data;
+      // Cropping may change the encoded format. Prefer the resulting blob.
+      const mime = blob.type && blob.type !== "application/octet-stream" ? blob.type : asset.mimeType;
+      const contentType = PROFILE_AVATAR_TYPES.find((type) => type === mime?.toLowerCase());
+      if (!contentType) return fail("format");
+      const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+      const signed = (await PresignedUrlApi.getPresignedUrl({ fileName: `avatar.${extension}`, contentType })).data;
       if (!signed?.presignedUrl || !signed.fileKey) throw new Error("no signed url");
       await put(signed.presignedUrl, blob, contentType, (progress) => setState((s) => ({ ...s, progress })));
 

@@ -1,4 +1,5 @@
 [
+  "api/assistant-stream.ts",
   "api/auth-types.ts",
   "api/client.ts",
   "api/commerce-queries.ts",
@@ -34,6 +35,7 @@
   "api/query-client.ts",
   "api/sse.ts",
   "api/unwrap.ts",
+  "lib/upload-policy.ts",
   "types/analytics.ts",
   "types/assistant.ts",
   "types/auth.ts",

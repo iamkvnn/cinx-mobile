@@ -541,6 +541,7 @@ export interface QuizLessonResponse {
 }
 
 export interface AssignmentAttachmentResponse {
+  fileKey?: string;
   id?: string;
   fileName?: string;
   fileType?: string;
