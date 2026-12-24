@@ -11,7 +11,7 @@ const KIND_ICON: Record<LessonKind, LucideIcon> = LESSON_KIND_ICON;
 const sumMinutes = (lessons: CourseLesson[]) => lessons.reduce((sum, l) => sum + (l.minutes ?? 0), 0);
 
 /** One lesson of a chapter: its kind in a tile, title over kind and length, and the state at the right (lock, preview, start). */
-function LessonRow({ lesson, owned, done, onOpen }: { lesson: CourseLesson; owned: boolean; done: boolean; onOpen: (lessonId: string) => void }) {
+function LessonRow({ lesson, owned, done, onOpen, onPreview }: { lesson: CourseLesson; owned: boolean; done: boolean; onOpen: (lessonId: string) => void; onPreview: (lesson: CourseLesson) => void }) {
   const { t } = useTranslation(["course", "mShop"]);
   const Icon = KIND_ICON[lesson.kind];
   const meta = [t(`course:journey.type.${lesson.kind}`), lesson.minutes ? t("course:journey.minutes", { m: lesson.minutes }) : null].filter(Boolean).join(" · ");
@@ -47,9 +47,10 @@ function LessonRow({ lesson, owned, done, onOpen }: { lesson: CourseLesson; owne
     </>
   );
   const row = "min-h-14 flex-row items-center gap-3 px-4 py-2.5";
-  if (owned && !lab) {
+  const playable = preview && (lesson.kind === "VIDEO" || lesson.kind === "ARTICLE");
+  if ((owned && !lab) || playable) {
     return (
-      <Pressable accessibilityRole="button" onPress={() => onOpen(lesson.id)} className={`${row} active:bg-soft`}>
+      <Pressable accessibilityRole="button" onPress={() => (playable ? onPreview(lesson) : onOpen(lesson.id))} className={`${row} active:bg-soft`}>
         {body}
       </Pressable>
     );
@@ -72,6 +73,7 @@ export function Curriculum({
   hasCertificate,
   certificateTitle,
   onOpenLesson,
+  onPreviewLesson,
 }: {
   chapters: CourseChapter[];
   owned: boolean;
@@ -79,6 +81,7 @@ export function Curriculum({
   hasCertificate: boolean;
   certificateTitle?: string;
   onOpenLesson: (lessonId: string) => void;
+  onPreviewLesson: (lesson: CourseLesson) => void;
 }) {
   const { t } = useTranslation("course");
   const [open, setOpen] = useState<Set<string>>(() => new Set(chapters[0] ? [chapters[0].id] : []));
@@ -145,7 +148,7 @@ export function Curriculum({
                       <View key={lesson.id}>
                         {/* from the lesson title: px-4 + the 28dp tile (size-8) + gap-3 (10.5); from the chapter title for the first */}
                         <Hairline inset={i === 0 ? 14 : 52.5} />
-                        <LessonRow lesson={lesson} owned={owned} done={completed.has(lesson.id)} onOpen={onOpenLesson} />
+                        <LessonRow lesson={lesson} owned={owned} done={completed.has(lesson.id)} onOpen={onOpenLesson} onPreview={onPreviewLesson} />
                       </View>
                     ))
                   : null}

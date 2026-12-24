@@ -1,9 +1,9 @@
-import { Award, Bell, BookOpen, CalendarDays, CreditCard, Compass, ExternalLink, FileText, LogOut, MonitorCog, Receipt, ShieldCheck, UserRound, type LucideIcon } from "lucide-react-native";
+import { Award, Bell, BookOpen, CalendarDays, CreditCard, Compass, ExternalLink, FileText, LogOut, MonitorCog, Receipt, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { colors, ListGroup, ListItem } from "@/shared/ui";
 
-export type ProfileTab = "profile" | "security" | "display" | "learning";
+export type ProfileTab = "profile" | "friends" | "security" | "display" | "learning";
 
 type Item = { key: string; icon: LucideIcon; label: string; badge?: number; tab?: ProfileTab; to?: string; external?: boolean };
 type Group = { label: string; items: Item[] };
@@ -16,6 +16,7 @@ export function ProfileMenu({ unread, onTab, onGo, onPolicies, onSignOut }: { un
       label: t("profile:menu.account"),
       items: [
         { key: "profile", icon: UserRound, label: t("profile:menu.profile"), tab: "profile" },
+        { key: "friends", icon: Users, label: t("profile:menu.friends"), tab: "friends" },
         { key: "security", icon: ShieldCheck, label: t("profile:menu.security"), tab: "security" },
         { key: "notifications", icon: Bell, label: t("profile:menu.notifications"), badge: unread, to: "/notifications" },
         { key: "display", icon: MonitorCog, label: t("profile:menu.display"), tab: "display" },
