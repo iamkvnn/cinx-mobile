@@ -13,6 +13,8 @@ import { Button, colors, EmptyState, Screen, Skeleton, Notice } from "@/shared/u
 import { chaptersOf, courseMinutes } from "./course-model";
 import { RoundImage } from "./CourseCard";
 import { Curriculum } from "./Curriculum";
+import { PreviewSheet } from "./PreviewSheet";
+import type { CourseLesson } from "./course-model";
 import { PurchaseBar, type PurchaseMode } from "./PurchaseBar";
 import { Reviews } from "./Reviews";
 import { useCoursePage } from "./course-page-data";
@@ -38,6 +40,7 @@ export function CourseScreen() {
 
   // the tab strip and the bottom bar follow the scroll: the section in view lights its tab, the bar shows once the ticket is gone
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [previewing, setPreviewing] = useState<CourseLesson | null>(null);
   const [viewH, setViewH] = useState(0);
   const [ticket, setTicket] = useState({ y: 0, h: 0 });
   const [strip, setStrip] = useState(0);
@@ -190,7 +193,7 @@ export function CourseScreen() {
 
         {path ? (
           <View onLayout={mark("path")} className="px-4 pt-10">
-            <PathSection course={found} path={path} onOpenPath={() => router.push({ pathname: "/paths/[id]", params: { id: path.id } })} onOpenCourse={(id) => router.push({ pathname: "/courses/[id]", params: { id } })} />
+            <PathSection course={found} path={path} onOpenPath={() => router.push({ pathname: "/paths/featured/[id]", params: { id: path.id } })} onOpenCourse={(id) => router.push({ pathname: "/courses/[id]", params: { id } })} />
           </View>
         ) : null}
 
@@ -212,6 +215,7 @@ export function CourseScreen() {
               hasCertificate={Boolean(found.hasCertificate)}
               certificateTitle={found.certificateTitle}
               onOpenLesson={(lessonId) => learn(lessonId)}
+              onPreviewLesson={setPreviewing}
             />
           )}
         </View>
@@ -243,6 +247,8 @@ export function CourseScreen() {
 
         {related.data && related.data.length > 0 ? <Related title={t("course:related", { category: found.category?.name ?? "" })} courses={related.data} owned={enrolled.data} /> : null}
       </ScrollView>
+
+      <PreviewSheet courseId={courseId} lesson={previewing} onClose={() => setPreviewing(null)} />
 
       {covered ? (
         <Animated.View entering={FadeIn.duration(140).reduceMotion(ReduceMotion.System)} className="absolute inset-x-0 top-0 border-b border-line bg-canvas" style={{ paddingTop: insets.top }}>

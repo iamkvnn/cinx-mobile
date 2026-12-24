@@ -199,7 +199,7 @@ export function CatalogScreen() {
     </View>
   ) : undefined;
 
-  const openPath = (id: string) => router.push({ pathname: "/paths/[id]", params: { id } });
+  const openPath = (id: string) => router.push({ pathname: "/paths/featured/[id]", params: { id } });
 
   function renderItem({ item }: { item: Item }) {
     switch (item.k) {

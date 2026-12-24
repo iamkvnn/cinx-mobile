@@ -113,7 +113,7 @@ export function PathScreen() {
   const nextPhase = phases && next ? phases.findIndex((p) => p.lessons.some((l) => l.lessonId === next.lesson.lessonId)) : -1;
   const goal = path?.description || (phases && next && nextPhase >= 0 ? t("scene.goalAt", { n: nextPhase + 1, total: phases.length, course: phases[nextPhase].name }) : "");
   const lastStage = stages[stages.length - 1];
-  const rebuild = () => router.push({ pathname: "/paths/new", params: { start: "copy", path: path!.id! } });
+  const rebuild = () => router.push({ pathname: "/paths/new", params: { start: "copy", path: id } });
 
   return (
     <Screen title={t("pageTitle")} scroll={false}>
