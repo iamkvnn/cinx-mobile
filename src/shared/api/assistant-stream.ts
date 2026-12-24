@@ -57,13 +57,34 @@ export async function followStream(options: FollowOptions) {
       if (turnId) await resume({ turnId, after: seq, signal, onEvent: receive });
       else await open(signal, receive);
     } catch (error) {
-      const status = toApiError(error)?.status;
-      if (signal.aborted || (status && status < 500 && status !== 408)) throw error;
+      if (signal.aborted || refused(error)) throw error;
     }
   }
 
+  await pollSnapshot(options, seq);
+}
+
+/** An answer the server will give again: retrying cannot help. */
+function refused(error: unknown) {
+  const status = toApiError(error)?.status;
+  return Boolean(status && status < 500 && status !== 408);
+}
+
+/** Redraws the turn from a newer snapshot; returns the last frame now shown. */
+function applySnapshot(options: FollowOptions, snapshot: Awaited<ReturnType<FollowOptions["snapshot"]>>, turnId: string, seq: number) {
+  if (snapshot.turnId !== turnId || snapshot.lastSeq < seq) throw new Error("Stale snapshot");
+  if (snapshot.lastSeq === seq && snapshot.status === "RUNNING") return seq;
+  options.reset(snapshot);
+  for (const event of snapshot.events) options.onEvent(event);
+  return snapshot.lastSeq;
+}
+
+/** Once the log cannot be read, polls the turn's snapshot until it stops running. */
+async function pollSnapshot(options: FollowOptions, seen: number) {
+  const { signal, current, reconnecting } = options;
   const { turnId, phase } = current();
   if (signal.aborted || phase !== "streaming" || !turnId) return;
+  let seq = seen;
   let failures = 0;
   let wait = 1000;
   while (!signal.aborted && current().phase === "streaming") {
@@ -71,17 +92,11 @@ export async function followStream(options: FollowOptions) {
     try {
       const snapshot = await options.snapshot(turnId, signal);
       if (signal.aborted) return;
-      if (snapshot.turnId !== turnId || snapshot.lastSeq < seq) throw new Error("Stale snapshot");
-      if (snapshot.lastSeq > seq || snapshot.status !== "RUNNING") {
-        options.reset(snapshot);
-        seq = snapshot.lastSeq;
-        for (const event of snapshot.events) onEvent(event);
-      }
+      seq = applySnapshot(options, snapshot, turnId, seq);
       if (snapshot.status !== "RUNNING") return;
       failures = 0;
     } catch (error) {
-      const status = toApiError(error)?.status;
-      if (signal.aborted || (status && status < 500 && status !== 408) || ++failures >= 4) throw error;
+      if (signal.aborted || refused(error) || ++failures >= 4) throw error;
     }
     await delay(wait, signal);
     wait = Math.min(wait * 2, 8000);
@@ -113,7 +128,7 @@ export function visibleTurns<T extends {
 
 export function historyView(turn: AssistantTurn) {
   const { events, status, errorCode } = turn;
-  const steps = events.reduce<TurnStep[]>(applyStep, []);
+  const steps = events.reduce<TurnStep[]>((steps, event) => applyStep(steps, event), []);
   const phase = status === "COMPLETED" ? "done" : errorCode === "CANCELLED" ? "stopped" : "failed";
   return {
     key: turn.id, turnId: turn.id, retryOfTurnId: turn.retryOfTurnId, message: turn.message, text: turn.answer ?? "",
