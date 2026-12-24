@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CircleX, Compass, Hourglass, Play, QrCode, Receipt, RefreshCw, ShoppingCart, WifiOff, SearchX } from "lucide-react-native";
+import { Check, CircleX, Compass, Hourglass, House, Play, QrCode, Receipt, RefreshCw, ShoppingCart, WifiOff, SearchX } from "lucide-react-native";
 import { Alert, Text as RNText, View } from "react-native";
 import { useAuthStore } from "@/features/auth";
 import { useCartActions } from "@/features/cart/cart-data";
@@ -27,7 +27,7 @@ const POLL_FOR_MS = 60_000;
  * from the browser is only navigation: the status is always read from the server, polled while PENDING.
  */
 export function OrderScreen() {
-  const { t } = useTranslation(["cart", "mShop"]);
+  const { t } = useTranslation(["cart", "mShop", "common"]);
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id: string; payFailed?: string; changed?: string }>();
@@ -136,6 +136,13 @@ export function OrderScreen() {
     router.replace("/cart");
   }
 
+  // the paid receipt is finished with: leave it behind, so "back" from a lesson lands on home
+  const goHome = () => router.dismissTo("/");
+  function learn(courseId: string) {
+    goHome();
+    router.push({ pathname: "/learn/[courseId]", params: { courseId } });
+  }
+
   const header = <CheckoutHeader step={order.data?.status === "PAID" ? 3 : 2} />;
   if (order.isPending) {
     return (
@@ -200,10 +207,11 @@ export function OrderScreen() {
               icon={Play}
               label={t("cart:order.learn")}
               accessibilityLabel={t("cart:order.lessons", { title: item.title })}
-              onPress={() => router.push({ pathname: "/learn/[courseId]", params: { courseId: item.courseId } })}
+              onPress={() => learn(item.courseId)}
             />
           </View>
         ))}
+        <Button variant="secondary" icon={House} label={t("common:nav.home")} onPress={goHome} />
       </View>
     );
   } else if (current.status === "PENDING") {
